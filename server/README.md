@@ -74,7 +74,11 @@ Generate an independent random key with `openssl rand -hex 32`. Put it in `ADMIN
 original Host header. A missing key or a key shorter than 32 characters disables administration. Signing in
 replaces the previous browser session. Sessions end at logout, on restart or after one hour.
 
-Use the dashboard to create accounts, reset passwords, suspend members, review recent photos and edit settings.
+Use the dashboard to create accounts, reset passwords, suspend members, moderate content and edit settings.
+Search by username to filter members, posts and replies. Each list shows up to 25 entries per page.
+Deleting a comment or photo reaction keeps both related posts. Deleting a post also removes its replies.
+On Linux and macOS the dashboard warns when the media volume has less than 1 GiB or 5% available.
+This check runs when the dashboard loads. Monitor database and backup storage separately.
 Suspension and password resets invalidate existing sessions. New schedule settings apply from tomorrow.
 Retention is unlimited by default. A positive duration permanently removes past posts and their files after
 that many 24-hour periods from the prompt. Active posts survive until the next prompt. Cleanup runs every minute.

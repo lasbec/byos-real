@@ -12,7 +12,7 @@
 <header><div class="wrap bar">
   <a href="/admin" class="brand"><i></i>ByosReal</a>
   {{if .SignedIn}}
-  <nav><a href="#members">Members</a><a href="#posts">Photos</a><a href="#settings">Settings</a></nav>
+  <nav><a href="#members">Members</a><a href="#posts">Photos</a><a href="#replies">Replies</a><a href="#settings">Settings</a></nav>
   <form method="post"><button class="quiet" name="action" value="logout">Sign out</button></form>
   {{else}}<span>Server administration</span>{{end}}
 </div></header>
@@ -106,6 +106,24 @@
         </div>
         {{else}}<p>No posts found.</p>{{end}}
         {{template "pages" .Posts}}
+      </section>
+      <section id="replies">
+        <h2>Comments and reactions</h2>
+        {{range .Replies.Items}}
+        <div class="row">
+          <div class="name">{{.Author}} → {{.Recipient}}
+            <small>{{.Sent}} UTC</small>
+            {{if .Text}}<p>{{.Text}}</p>{{else}}
+            <a href="/admin/photos/{{.ID}}/reaction" target="_blank" rel="noopener">View photo reaction</a>
+            {{end}}
+          </div>
+          <form method="post" hx-boost="true" hx-confirm="Permanently remove this reply?">
+            <input type="hidden" name="id" value="{{.ID}}">
+            <button class="quiet danger" name="action" value="delete-reply">Delete</button>
+          </form>
+        </div>
+        {{else}}<p>No replies found.</p>{{end}}
+        {{template "pages" .Replies}}
       </section>
     </div>
     <section id="settings">

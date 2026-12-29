@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -78,5 +80,61 @@ func TestAdminPages(t *testing.T) {
 	target := visit("/admin?members=2&q=member_&other=discard", url.Values{"action": {"suspend"}, "name": {"member_125"}}, 303)
 	if target != "/admin?members=2&q=member_" {
 		t.Fatalf("lost filters %q", target)
+	}
+}
+
+func TestAdminModeratesIndividualReplies(t *testing.T) {
+	db := testDatabase(t)
+	ctx := t.Context()
+	s := &server{db: db, media: t.TempDir(), now: time.Now}
+	if err := s.initializeSettings(ctx); err != nil {
+		t.Fatal(err)
+	}
+	_, err := db.Exec(ctx, `
+ INSERT INTO members(name,password_hash) VALUES ('alice','unused'),('bob','unused');
+ INSERT INTO prompts VALUES ('1970-01-01',10,130);
+ INSERT INTO posts(author,prompt,late) SELECT name,10,false FROM members;`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	add := func(body string) string {
+		var id string
+		if err := db.QueryRow(ctx, `INSERT INTO replies(parent,responder,body)
+ SELECT p.id,a.id,$1 FROM posts p, posts a WHERE p.author='alice' AND a.author='bob' RETURNING id::text`, body).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	comment, reaction := add("<b>hi</b>"), add("")
+	dir := filepath.Join(s.media, reaction)
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "reaction"), []byte("jpeg"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	visit := adminBrowser(t, s)
+	page := visit("/admin?q=bob", nil, 200)
+	if !strings.Contains(page, "&lt;b&gt;hi&lt;/b&gt;") || !strings.Contains(page, "bob → alice") {
+		t.Fatal("missing reply or unescaped text")
+	}
+	link := "/admin/photos/" + reaction + "/reaction"
+	if visit(link, nil, 200) != "jpeg" {
+		t.Fatal("reaction unavailable")
+	}
+	visit("/admin/photos/"+comment+"/reaction", nil, 404)
+	remove := func(id string) {
+		visit("/admin", url.Values{"action": {"delete-reply"}, "id": {id}}, 303)
+	}
+	remove(comment)
+	visit(link, nil, 200)
+	remove(reaction)
+	visit(link, nil, 404)
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatal("reaction file remains")
+	}
+	var count int
+	if err := db.QueryRow(ctx, "SELECT count(*) FROM posts").Scan(&count); err != nil || count != 2 {
+		t.Fatal("post removed with reply")
 	}
 }

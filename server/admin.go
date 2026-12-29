@@ -90,7 +90,11 @@ func (s *server) mountAdmin(mux *http.ServeMux) {
 			return status(401)
 		}
 		var id string
-		err := s.db.QueryRow(r.Context(), "SELECT id::text FROM posts WHERE id::text=$1", r.PathValue("id")).Scan(&id)
+		query := "SELECT id::text FROM posts WHERE id::text=$1"
+		if r.PathValue("camera") == "reaction" {
+			query = "SELECT id::text FROM replies WHERE id::text=$1 AND body=''"
+		}
+		err := s.db.QueryRow(r.Context(), query, r.PathValue("id")).Scan(&id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return status(404)
 		}
@@ -160,6 +164,9 @@ type communitySettings struct {
 	Timezone                      string
 	Start, End, Window, Retention int
 }
+type moderatedReply struct {
+	ID, Author, Recipient, Text, Sent string
+}
 type adminPage struct {
 	SignedIn    bool
 	Host        string
@@ -170,6 +177,7 @@ type adminPage struct {
 	MemberCount int
 	Search      string
 	Posts       adminList[Post]
+	Replies     adminList[moderatedReply]
 	Count       int
 	Storage     string
 	FreeSpace   string
@@ -213,6 +221,13 @@ func (s *server) renderAdmin(w http.ResponseWriter, r *http.Request) error {
 	page.Posts, err = adminRows[Post](ctx, s.db, filters, "posts", `
  SELECT id::text,author,late FROM posts WHERE strpos(lower(author), lower($1))>0
  ORDER BY prompt DESC,author LIMIT $2 OFFSET $3`)
+	if err != nil {
+		return err
+	}
+	page.Replies, err = adminRows[moderatedReply](ctx, s.db, filters, "replies", `
+ SELECT r.id::text, author.author, parent.author, r.body, to_char(r.created AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI')
+ FROM replies r JOIN posts author ON r.responder=author.id JOIN posts parent ON r.parent=parent.id
+ WHERE strpos(lower(author.author),lower($1))>0 ORDER BY r.created DESC,r.id LIMIT $2 OFFSET $3`)
 	if err != nil {
 		return err
 	}
@@ -293,14 +308,17 @@ func (s *server) changeCommunity(r *http.Request, action string) error {
 		_, err = s.db.Exec(ctx, `WITH changed AS (UPDATE members SET password_hash=$2 WHERE name=$1 RETURNING name)
   DELETE FROM sessions USING changed WHERE member=changed.name`, name, string(hash))
 		return err
-	case "delete":
-		var id string
-		err := s.db.QueryRow(ctx, "DELETE FROM posts WHERE id::text=$1 RETURNING id::text", form.Get("id")).Scan(&id)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return status(404)
+	case "delete", "delete-reply":
+		query := "DELETE FROM posts WHERE id::text=$1"
+		if action == "delete-reply" {
+			query = "DELETE FROM replies WHERE id::text=$1"
 		}
+		tag, err := s.db.Exec(ctx, query, form.Get("id"))
 		if err != nil {
 			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return status(404)
 		}
 		return s.removeDue(ctx)
 	case "settings":
