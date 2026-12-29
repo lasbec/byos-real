@@ -39,6 +39,9 @@ paths:
               properties:
                 username: {type: string, pattern: '^[a-zA-Z0-9_-]{1,40}$'}
                 password: {type: string, format: password, description: 12 to 72 UTF-8 bytes}
+                displayName: {type: string, maxLength: 60}
+                bio: {type: string, maxLength: 300}
+                firstCamera: {type: string, enum: [front, rear], default: front}
                 invitation: {type: string, description: Single-use code required on invite-only servers}
       responses:
         '201': {description: Account created. Sign in separately.}
@@ -370,6 +373,7 @@ components:
       properties:
         displayName: {type: string, maxLength: 60}
         bio: {type: string, maxLength: 300}
+        firstCamera: {type: string, enum: [front, rear], default: front}
     Reply:
       type: object
       required: [id, author, text]

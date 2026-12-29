@@ -17,9 +17,12 @@ func (s *server) info(w http.ResponseWriter, r *http.Request, _ string) error {
 }
 
 func (s *server) register(w http.ResponseWriter, r *http.Request, _ string) error {
-	var input struct{ Username, Password, Invitation string }
+	var input struct {
+		Username, Password, Invitation string
+		Profile
+	}
 	err := readJSON(w, r, 4096, &input)
-	if err != nil || !username.MatchString(input.Username) ||
+	if err != nil || !input.Profile.valid() || !username.MatchString(input.Username) ||
 		len(input.Password) < 12 || len(input.Password) > 72 || strings.ContainsRune(input.Invitation, 0) {
 		return status(400)
 	}
@@ -49,7 +52,7 @@ func (s *server) register(w http.ResponseWriter, r *http.Request, _ string) erro
 		if err != nil {
 			return err
 		}
-		tag, err := tx.Exec(ctx, "INSERT INTO members(name,password_hash,pending) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", input.Username, string(hash), response == 202)
+		tag, err := tx.Exec(ctx, "INSERT INTO members(name,password_hash,pending,display_name,bio,first_camera) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING", input.Username, string(hash), response == 202, input.DisplayName, input.Bio, input.FirstCamera)
 		if err != nil {
 			return err
 		}

@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS members (
     name text PRIMARY KEY,
     password_hash text NOT NULL,
     display_name text NOT NULL DEFAULT '' CHECK (length(display_name)<=60),
+    first_camera text NOT NULL DEFAULT 'front' CHECK (first_camera IN ('front','rear')),
     bio text NOT NULL DEFAULT '' CHECK (length(bio)<=300),
     pending boolean NOT NULL DEFAULT false,
     suspended boolean NOT NULL DEFAULT false

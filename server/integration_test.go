@@ -122,7 +122,15 @@ func TestPrivateFeed(t *testing.T) {
 	exec("UPDATE members SET pending=false WHERE name='dave'")
 	login("dave")
 	exec("UPDATE settings SET registration='open'")
-	register("erin", "", 201)
+	call("", "POST", "registrations", "application/json", bytes.NewBufferString(
+		`{"username":"erin","password":"test password","firstCamera":"rear","displayName":"Erin","bio":"Welcome"}`), 201, nil)
+	erin := login("erin")
+	var profile Profile
+	call(erin, "GET", "profiles/erin", "", nil, 200, &profile)
+	if profile != (Profile{"Erin", "Welcome", "rear"}) {
+		t.Fatal(profile)
+	}
+	call(erin, "PUT", "profiles/erin", "application/json", bytes.NewBufferString(`{"displayName":"","bio":"","firstCamera":"other"}`), 400, nil)
 	alice, bob := login("alice"), login("bob")
 	feed := func(token string, count int) Updates {
 		t.Helper()

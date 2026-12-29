@@ -102,13 +102,14 @@ func (s *server) memories(w http.ResponseWriter, r *http.Request, member string)
 type Profile struct {
 	DisplayName string `json:"displayName"`
 	Bio         string `json:"bio"`
+	FirstCamera string `json:"firstCamera"`
 }
 
 func (s *server) profile(w http.ResponseWriter, r *http.Request, member string) error {
 	var profile Profile
-	err := s.db.QueryRow(r.Context(), `SELECT display_name,bio FROM members WHERE name=$1 AND NOT suspended
+	err := s.db.QueryRow(r.Context(), `SELECT display_name,bio,first_camera FROM members WHERE name=$1 AND NOT suspended
  AND NOT pending AND (name=$2 OR name IN (SELECT friend FROM mutual_friends($2)))`,
-		r.PathValue("username"), member).Scan(&profile.DisplayName, &profile.Bio)
+		r.PathValue("username"), member).Scan(&profile.DisplayName, &profile.Bio, &profile.FirstCamera)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return status(404)
 	}
@@ -122,17 +123,30 @@ func (s *server) editProfile(w http.ResponseWriter, r *http.Request, member stri
 	if member != r.PathValue("username") {
 		return status(404)
 	}
-	var input struct{ DisplayName, Bio *string }
-	err := readJSON(w, r, 8192, &input)
-	if err != nil || input.DisplayName == nil || input.Bio == nil ||
-		utf8.RuneCountInString(*input.DisplayName) > 60 || utf8.RuneCountInString(*input.Bio) > 300 ||
-		strings.ContainsRune(*input.DisplayName+*input.Bio, 0) {
+	var input struct {
+		DisplayName, Bio *string
+		FirstCamera      string
+	}
+	if err := readJSON(w, r, 8192, &input); err != nil || input.DisplayName == nil || input.Bio == nil {
 		return status(400)
 	}
-	_, err = s.db.Exec(r.Context(), "UPDATE members SET display_name=$1,bio=$2 WHERE name=$3", *input.DisplayName, *input.Bio, member)
+	profile := Profile{*input.DisplayName, *input.Bio, input.FirstCamera}
+	if !profile.valid() {
+		return status(400)
+	}
+	_, err := s.db.Exec(r.Context(), "UPDATE members SET display_name=$1,bio=$2,first_camera=$3 WHERE name=$4", profile.DisplayName, profile.Bio, profile.FirstCamera, member)
 	if err != nil {
 		return err
 	}
 	w.WriteHeader(204)
 	return nil
+}
+
+func (p *Profile) valid() bool {
+	if p.FirstCamera == "" {
+		p.FirstCamera = "front"
+	}
+	return (p.FirstCamera == "front" || p.FirstCamera == "rear") &&
+		utf8.RuneCountInString(p.DisplayName) <= 60 && utf8.RuneCountInString(p.Bio) <= 300 &&
+		!strings.ContainsRune(p.DisplayName+p.Bio, 0)
 }
