@@ -197,6 +197,7 @@ private fun SignIn(model: Community, initialAddress: String) {
     var name by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var invitation by remember { mutableStateOf("") }
+    var profile by remember(address) { mutableStateOf(Profile("", "")) }
     var policy by remember { mutableStateOf<String?>(null) }
     var info by remember { mutableStateOf("") }
     Column(
@@ -278,6 +279,7 @@ private fun SignIn(model: Community, initialAddress: String) {
                     label = { Text("Invitation code") }, singleLine = true)
             }
             if (policy != null) {
+                ProfileFields(profile) { profile = it }
                 Text("Password · $passwordBytes bytes (12–72 required)",
                     style = MaterialTheme.typography.bodySmall)
             }
@@ -287,7 +289,9 @@ private fun SignIn(model: Community, initialAddress: String) {
                         model.signIn(address, name, password)
                     } else {
                         model.launch {
-                            val result = model.client.register(address, name, password, invitation)
+                            val result = model.client.register(
+                                address, name, password, if (policy == "invite") invitation else "", profile,
+                            )
                             info = if (result == RegistrationResult.CREATED) "Account created. Sign in to continue."
                                 else "Request sent. Wait for approval before signing in."
                             policy = null

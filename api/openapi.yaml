@@ -119,6 +119,7 @@ paths:
                     type: array
                     items: {$ref: '#/components/schemas/Prompt'}
                   unlocked: {type: boolean}
+                  firstCamera: {type: string, enum: [front, rear], default: front}
                   posts:
                     type: array
                     items: {$ref: '#/components/schemas/Post'}

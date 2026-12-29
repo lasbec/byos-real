@@ -155,6 +155,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
     fun updateProfile(input: Profile) = launch {
         client.editProfile(username, input)
         profile = input
+        today = today?.copy(firstCamera = input.firstCamera)
         message = "Profile saved."
     }
 
@@ -174,7 +175,10 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         if (more) loadPage(memories.lastOrNull()?.start)
     }
 
-    fun capture() = launch { device.capture(Camera.FRONT)?.let { draft = it } }
+    fun capture() = launch {
+        val first = if (today?.firstCamera == "rear") Camera.REAR else Camera.FRONT
+        device.capture(first)?.let { draft = it }
+    }
 
     fun discard() {
         draft = null

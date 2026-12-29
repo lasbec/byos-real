@@ -355,18 +355,28 @@ private fun ReplyRow(model: Community, reply: Reply) {
 
 @Composable
 private fun ProfileForm(model: Community, profile: Profile) {
-    var displayName by remember(profile) { mutableStateOf(profile.displayName) }
-    var bio by remember(profile) { mutableStateOf(profile.bio) }
+    var input by remember(profile) { mutableStateOf(profile) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Only friends can see your profile.")
-        OutlinedTextField(displayName, { displayName = it.take(60) }, Modifier.fillMaxWidth(),
-            label = { Text("Display name") }, singleLine = true)
-        OutlinedTextField(bio, { bio = it.take(300) }, Modifier.fillMaxWidth(),
-            label = { Text("About you") }, minLines = 2)
-        Button(
-            { model.updateProfile(Profile(displayName, bio)) },
-            enabled = !model.busy && Profile(displayName, bio) != profile,
-        ) { Text("Save profile") }
+        Text(profile.displayName.ifBlank { model.username }, style = MaterialTheme.typography.titleLarge)
+        Text("Members can find you by name. Only friends can read your bio.")
+        ProfileFields(input) { input = it }
+        Button({ model.updateProfile(input) }, enabled = !model.busy && input != profile) { Text("Save profile") }
         Spacer(Modifier.height(6.dp))
+    }
+}
+
+@Composable
+internal fun ProfileFields(profile: Profile, update: (Profile) -> Unit) {
+    OutlinedTextField(profile.displayName, { if (it.length <= 60) update(profile.copy(displayName = it)) },
+        Modifier.fillMaxWidth(), label = { Text("Display name (optional)") }, singleLine = true)
+    OutlinedTextField(profile.bio, { if (it.length <= 300) update(profile.copy(bio = it)) },
+        Modifier.fillMaxWidth(), label = { Text("About me (optional)") }, minLines = 2)
+    Text("Take the first photo with")
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (camera in listOf("front", "rear")) {
+            FilterChip(selected = profile.firstCamera == camera,
+                onClick = { update(profile.copy(firstCamera = camera)) },
+                label = { Text(if (camera == "front") "Front camera" else "Rear camera") })
+        }
     }
 }

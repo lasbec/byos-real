@@ -28,10 +28,11 @@ type Post struct {
 }
 
 type Updates struct {
-	Current  Prompt   `json:"current"`
-	Upcoming []Prompt `json:"upcoming"`
-	Unlocked bool     `json:"unlocked"`
-	Posts    []Post   `json:"posts"`
+	FirstCamera string   `json:"firstCamera"`
+	Current     Prompt   `json:"current"`
+	Upcoming    []Prompt `json:"upcoming"`
+	Unlocked    bool     `json:"unlocked"`
+	Posts       []Post   `json:"posts"`
 }
 
 type rowSource interface {
@@ -51,6 +52,9 @@ func (s *server) updates(w http.ResponseWriter, r *http.Request, member string) 
 		return err
 	}
 	result := Updates{Current: current}
+	if err := s.db.QueryRow(ctx, "SELECT first_camera FROM members WHERE name=$1", member).Scan(&result.FirstCamera); err != nil {
+		return err
+	}
 	rows, err := s.db.Query(ctx, "SELECT start_at,deadline FROM prompts WHERE start_at>$1 ORDER BY start_at LIMIT 30", current.Start)
 	if err != nil {
 		return err

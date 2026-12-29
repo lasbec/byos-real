@@ -40,13 +40,15 @@ data class Updates(
     val upcoming: List<Prompt>,
     val unlocked: Boolean,
     val posts: List<Post>,
+    val firstCamera: String = "front",
 )
 
 @Serializable
 data class ServerInfo(val registration: String)
 
 @Serializable
-private data class Registration(val username: String, val password: String, val invitation: String)
+private data class Registration(val username: String, val password: String, val invitation: String,
+    val displayName: String, val bio: String, val firstCamera: String)
 
 enum class RegistrationResult { CREATED, PENDING }
 
@@ -76,7 +78,7 @@ private data class Credentials(val username: String, val password: String)
 private data class Session(val token: String)
 
 @Serializable
-data class Profile(val displayName: String, val bio: String)
+data class Profile(val displayName: String, val bio: String, val firstCamera: String = "front")
 
 @Serializable
 data class Relationship(val username: String, val state: String)
@@ -144,11 +146,14 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
         username: String,
         password: String,
         invitation: String = "",
+        profile: Profile = Profile("", ""),
     ): RegistrationResult = lock.withLock {
         check(session == null)
         require(usernamePattern.matches(username))
         require(password.encodeToByteArray().size in 12..72)
-        val body = json.encodeToString(Registration(username, password, invitation))
+        val body = json.encodeToString(Registration(
+            username, password, invitation, profile.displayName, profile.bio, profile.firstCamera,
+        ))
         val response = send("registrations", HttpMethod.Post, body, origin(server) + "/api/v1")
         if (response.status.value == 202) RegistrationResult.PENDING else RegistrationResult.CREATED
     }
