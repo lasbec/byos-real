@@ -44,6 +44,12 @@ private data class Credentials(val username: String, val password: String)
 @Serializable
 private data class Session(val token: String)
 
+@Serializable
+data class Relationship(val username: String, val state: String)
+
+@Serializable
+data class Memory(val start: Long, val post: Post)
+
 enum class Camera { FRONT, REAR }
 
 class ApiError(val status: Int) : Exception("Server returned HTTP $status")
@@ -96,6 +102,21 @@ class ByosClient(engine: HttpClientEngine) : AutoCloseable {
         )
         val response = send("posts/$prompt", HttpMethod.Post, body)
         json.decodeFromString<Post>(response.bodyAsText())
+    }
+
+    suspend fun friends(): List<Relationship> = lock.withLock {
+        json.decodeFromString<List<Relationship>>(send("friends").bodyAsText())
+    }
+
+    suspend fun setFriend(username: String, approve: Boolean) = lock.withLock {
+        require(Regex("[a-zA-Z0-9_-]{1,40}").matches(username))
+        send("friends/$username", if (approve) HttpMethod.Put else HttpMethod.Delete)
+        updates = null
+    }
+
+    suspend fun memories(before: Long? = null): List<Memory> = lock.withLock {
+        val path = if (before == null) "memories" else "memories?before=$before"
+        json.decodeFromString<List<Memory>>(send(path).bodyAsText())
     }
 
     suspend fun photo(id: String, camera: Camera): ByteArray = lock.withLock {

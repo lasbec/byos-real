@@ -50,7 +50,7 @@ func main() {
 	_, err = db.Exec(ctx, schema)
 	check(err)
 	if len(os.Args) > 1 {
-		if len(os.Args) != 3 || os.Args[1] != "create-user" {
+		if len(os.Args) != 3 || os.Args[1] != "create-user" || !username.MatchString(os.Args[2]) {
 			log.Fatal("usage: byosreal create-user NAME < password-file")
 		}
 		scanner := bufio.NewScanner(os.Stdin)

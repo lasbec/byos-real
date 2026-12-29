@@ -19,7 +19,7 @@ address=$(docker port "$db" 5432/tcp)
 export DATABASE_URL="postgres://postgres:$password@$address/postgres?sslmode=disable"
 export TLS_KEY="$work/server.key" TLS_CERT="$work/server.crt" MEDIA_DIR="$work/photos"
 export BYOS_TEST_TRUSTSTORE="$work/truststore" BYOS_TEST_PASSWORD="$password"
-export LISTEN="127.0.0.1:${BYOS_TEST_PORT:-18443}" FRIENDS_ONLY=false
+export LISTEN="127.0.0.1:${BYOS_TEST_PORT:-18443}" FRIENDS_ONLY=true
 export BYOS_TEST_SERVER="https://$LISTEN"
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -noenc -days 1 \
     -subj /CN=localhost -addext subjectAltName=IP:127.0.0.1 -keyout "$TLS_KEY" -out "$TLS_CERT"

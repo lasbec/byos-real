@@ -130,6 +130,72 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/Hidden'}
         default: {$ref: '#/components/responses/Failure'}
+  /friends:
+    get:
+      operationId: friends
+      summary: List friendships and pending requests
+      responses:
+        '200':
+          description: Relationships sorted by username
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [username, state]
+                  properties:
+                    username: {type: string}
+                    state: {type: string, enum: [incoming, outgoing, friends]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        default: {$ref: '#/components/responses/Failure'}
+  /friends/{username}:
+    parameters:
+      - name: username
+        in: path
+        required: true
+        schema: {type: string, pattern: '^[a-zA-Z0-9_-]{1,40}$'}
+    put:
+      operationId: approve
+      summary: Send or accept a friend request
+      responses:
+        '204': {description: Your approval is recorded}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        default: {$ref: '#/components/responses/Failure'}
+    delete:
+      operationId: removeFriend
+      summary: Decline, cancel or end a friendship by removing both approvals
+      responses:
+        '204': {description: No remaining relationship}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        default: {$ref: '#/components/responses/Failure'}
+  /memories:
+    get:
+      operationId: memories
+      summary: List up to 30 of your own retained posts, newest first
+      parameters:
+        - name: before
+          in: query
+          schema: {type: integer, format: int64}
+          description: Exclusive prompt start time for pagination
+      responses:
+        '200':
+          description: Pass the last start as before to fetch the next page
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [start, post]
+                  properties:
+                    start: {type: integer, format: int64}
+                    post: {$ref: '#/components/schemas/Post'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        default: {$ref: '#/components/responses/Failure'}
 components:
   securitySchemes:
     session:
