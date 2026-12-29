@@ -89,3 +89,11 @@ link privately. The operator can revoke it before use. Switch to open registrati
 administrator-created accounts only in server settings. Pending members cannot sign in until approved.
 Invitation QR codes are generated on the server. Opening a link shows the origin and code for manual entry
 and offers to open the invitation directly in ByosReal for Android.
+
+## Building both server architectures
+
+From the repository root, use a multi-platform Docker Buildx builder to create a local OCI archive.
+
+```sh
+docker buildx build --platform linux/amd64,linux/arm64 --output type=oci,dest=/tmp/byosreal.tar server
+```

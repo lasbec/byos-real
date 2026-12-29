@@ -24,3 +24,8 @@ Run `make test-extended` sparingly for major changes or releases. It validates O
 PostgreSQL and checks the Kotlin client and Compose UI against a temporary HTTPS server. The 15-minute limit
 includes setup. Both commands use GNU Make and GNU timeout. The extended suite additionally needs Node.js with
 npx and the prerequisites in [app/README.md](app/README.md). It requires no emulator or real photos.
+
+[Checks](.github/workflows/checks.yml) runs the unit suite, Android debug build and Android lint on pull requests
+and pushes to main. Run it manually for a significant change or push a `v*` tag to include the extended suite and
+the two server image architectures. The workflow retains successful build artifacts for seven days.
+The APK is for testing. The workflow does not sign releases or publish images to a registry.
