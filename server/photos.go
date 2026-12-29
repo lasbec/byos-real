@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -41,8 +42,11 @@ func sanitize(raw []byte) ([]byte, error) {
 	return clean.Bytes(), nil
 }
 
-func parsePhotos(reader *multipart.Reader) (map[string][]byte, error) {
-	photos := make(map[string][]byte)
+func parsePhotos(reader *multipart.Reader, fields ...string) (map[string][]byte, error) {
+	photos := make(map[string][]byte, len(fields))
+	for _, name := range fields {
+		photos[name] = nil
+	}
 	for {
 		part, err := reader.NextRawPart()
 		if errors.Is(err, io.EOF) {
@@ -52,7 +56,7 @@ func parsePhotos(reader *multipart.Reader) (map[string][]byte, error) {
 			return nil, status(400)
 		}
 		camera := part.FormName()
-		if (camera != "front" && camera != "rear") || photos[camera] != nil || part.Header.Get("Content-Type") != "image/jpeg" {
+		if data, ok := photos[camera]; !ok || data != nil || part.Header.Get("Content-Type") != "image/jpeg" {
 			return nil, status(400)
 		}
 		raw, err := io.ReadAll(io.LimitReader(part, maxPhoto+1))
@@ -64,8 +68,10 @@ func parsePhotos(reader *multipart.Reader) (map[string][]byte, error) {
 			return nil, err
 		}
 	}
-	if len(photos) != 2 {
-		return nil, status(400)
+	for _, data := range photos {
+		if data == nil {
+			return nil, status(400)
+		}
 	}
 	return photos, nil
 }
@@ -75,6 +81,31 @@ func (s *server) publish(w http.ResponseWriter, r *http.Request, member string) 
 	if err != nil {
 		return status(400)
 	}
+	return s.upload(w, r, []string{"front", "rear"}, func(tx pgx.Tx, id string, received time.Time) (any, error) {
+		ctx := r.Context()
+		current, err := currentPrompt(ctx, tx, received)
+		if err != nil {
+			return nil, err
+		}
+		if current.Start != start {
+			return nil, status(409)
+		}
+		post := Post{ID: id, Author: member, Late: current.late(received)}
+		tag, err := tx.Exec(ctx, `INSERT INTO posts(id,author,prompt,late) VALUES ($1,$2,$3,$4)
+ ON CONFLICT(prompt,author) DO NOTHING`, id, member, start, post.Late)
+		if err != nil {
+			return nil, err
+		}
+		if tag.RowsAffected() != 1 {
+			return nil, status(409)
+		}
+		return post, nil
+	})
+}
+
+type saveUpload func(pgx.Tx, string, time.Time) (any, error)
+
+func (s *server) upload(w http.ResponseWriter, r *http.Request, fields []string, save saveUpload) error {
 	select {
 	case s.uploads <- struct{}{}:
 		defer func() { <-s.uploads }()
@@ -95,18 +126,11 @@ func (s *server) publish(w http.ResponseWriter, r *http.Request, member string) 
 	if err != nil {
 		return status(400)
 	}
-	photos, err := parsePhotos(parts)
+	photos, err := parsePhotos(parts, fields...)
 	if err != nil {
 		return err
 	}
 	ctx := r.Context()
-	current, err := s.current(ctx, received)
-	if err != nil {
-		return err
-	}
-	if current.Start != start {
-		return status(409)
-	}
 	var reserved string
 	err = s.db.QueryRow(ctx, "INSERT INTO pending_deletions VALUES (gen_random_uuid()) RETURNING id::text").Scan(&reserved)
 	if err != nil {
@@ -124,24 +148,20 @@ func (s *server) publish(w http.ResponseWriter, r *http.Request, member string) 
 	if tag.RowsAffected() != 1 {
 		return status(503)
 	}
-	post := Post{Author: member, Late: current.late(received)}
-	err = tx.QueryRow(ctx, `INSERT INTO posts(id,author,prompt,late)
- SELECT $5,name,$2,$3 FROM members JOIN sessions ON name=member
- WHERE name=$1 AND NOT suspended AND digest=$4 AND expires>now() FOR UPDATE
- ON CONFLICT (prompt,author) DO NOTHING RETURNING id::text`, member, start, post.Late, tokenDigest(r), reserved).Scan(&post.ID)
+	var active string
+	err = tx.QueryRow(ctx, `SELECT name FROM members JOIN sessions ON name=member
+ WHERE NOT suspended AND NOT pending AND digest=$1 AND expires>now() FOR UPDATE`, tokenDigest(r)).Scan(&active)
 	if errors.Is(err, pgx.ErrNoRows) {
-		if err := tx.Rollback(ctx); err != nil {
-			return err
-		}
-		if _, err := s.authenticate(r); err != nil {
-			return err
-		}
-		return status(409)
+		return status(401)
 	}
 	if err != nil {
 		return err
 	}
-	dir := filepath.Join(s.media, post.ID)
+	result, err := save(tx, reserved, received)
+	if err != nil {
+		return err
+	}
+	dir := filepath.Join(s.media, reserved)
 	if err := os.Mkdir(dir, 0700); err != nil {
 		return err
 	}
@@ -153,7 +173,7 @@ func (s *server) publish(w http.ResponseWriter, r *http.Request, member string) 
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
-	return respond(w, 201, post)
+	return respond(w, 201, result)
 }
 
 func (s *server) photo(w http.ResponseWriter, r *http.Request, member string) error {
@@ -162,7 +182,7 @@ func (s *server) photo(w http.ResponseWriter, r *http.Request, member string) er
 		return status(404)
 	}
 	ctx := r.Context()
-	current, err := s.current(ctx, s.now())
+	current, err := currentPrompt(ctx, s.db, s.now())
 	if err != nil {
 		return err
 	}
@@ -178,7 +198,7 @@ func (s *server) photo(w http.ResponseWriter, r *http.Request, member string) er
 }
 
 func (s *server) sendPhoto(w http.ResponseWriter, id, camera string) error {
-	if camera != "front" && camera != "rear" {
+	if camera != "front" && camera != "rear" && camera != "reaction" {
 		return status(404)
 	}
 	file, err := os.Open(filepath.Join(s.media, id, camera))

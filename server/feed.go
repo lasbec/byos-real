@@ -30,15 +30,19 @@ type Updates struct {
 	Posts    []Post   `json:"posts"`
 }
 
-func (s *server) current(ctx context.Context, at time.Time) (Prompt, error) {
+type rowSource interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+}
+
+func currentPrompt(ctx context.Context, db rowSource, at time.Time) (Prompt, error) {
 	var p Prompt
-	err := s.db.QueryRow(ctx, "SELECT start_at,deadline FROM prompts WHERE start_at<=$1 ORDER BY start_at DESC LIMIT 1", at.Unix()).Scan(&p.Start, &p.Deadline)
+	err := db.QueryRow(ctx, "SELECT start_at,deadline FROM prompts WHERE start_at<=$1 ORDER BY start_at DESC LIMIT 1", at.Unix()).Scan(&p.Start, &p.Deadline)
 	return p, err
 }
 
 func (s *server) updates(w http.ResponseWriter, r *http.Request, member string) error {
 	ctx := r.Context()
-	current, err := s.current(ctx, s.now())
+	current, err := currentPrompt(ctx, s.db, s.now())
 	if err != nil {
 		return err
 	}

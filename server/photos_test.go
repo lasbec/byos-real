@@ -42,7 +42,7 @@ func TestUploadValidation(t *testing.T) {
 	}
 	for _, names := range [][]string{{"front"}, {"rear", "rear"}, {"front", "rear", "other"}} {
 		data, kind := multipartPhotos(t, names...)
-		if _, err := parsePhotos(multipart.NewReader(data, kind)); !errors.Is(err, status(400)) {
+		if _, err := parsePhotos(multipart.NewReader(data, kind), "front", "rear"); !errors.Is(err, status(400)) {
 			t.Errorf("accepted %v", names)
 		}
 	}
