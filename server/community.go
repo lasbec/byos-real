@@ -70,8 +70,9 @@ func (s *server) removeFriend(w http.ResponseWriter, r *http.Request, member str
 }
 
 type Memory struct {
-	Start int64 `json:"start"`
-	Post  Post  `json:"post"`
+	Date  string `json:"date"`
+	Start int64  `json:"start"`
+	Post  Post   `json:"post"`
 }
 
 func (s *server) memories(w http.ResponseWriter, r *http.Request, member string) error {
@@ -83,14 +84,15 @@ func (s *server) memories(w http.ResponseWriter, r *http.Request, member string)
 			return status(400)
 		}
 	}
-	rows, err := s.db.Query(r.Context(), `SELECT prompt,id::text,author,late,title,excuse,captured_at,locality FROM posts
+	rows, err := s.db.Query(r.Context(), `SELECT to_char(day,'YYYY-MM-DD'),prompt,id::text,author,late,title,excuse,captured_at,locality
+ FROM posts JOIN prompts ON start_at=prompt
  WHERE author=$1 AND prompt<$2 ORDER BY prompt DESC LIMIT 30`, member, before)
 	if err != nil {
 		return err
 	}
 	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Memory, error) {
 		var m Memory
-		err := row.Scan(&m.Start, &m.Post.ID, &m.Post.Author, &m.Post.Late, &m.Post.Title, &m.Post.Excuse, &m.Post.CapturedAt, &m.Post.Locality)
+		err := row.Scan(&m.Date, &m.Start, &m.Post.ID, &m.Post.Author, &m.Post.Late, &m.Post.Title, &m.Post.Excuse, &m.Post.CapturedAt, &m.Post.Locality)
 		return m, err
 	})
 	if err != nil {

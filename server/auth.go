@@ -45,6 +45,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("PUT /api/v1/friends/{username}", s.handle(s.approve, true))
 	mux.HandleFunc("DELETE /api/v1/friends/{username}", s.handle(s.removeFriend, true))
 	mux.HandleFunc("GET /api/v1/memories", s.handle(s.memories, true))
+	mux.HandleFunc("GET /api/v1/memories/{selection}", s.handle(s.exportMemories, true))
 	mux.HandleFunc("POST /api/v1/session", s.handle(s.signIn, false))
 	mux.HandleFunc("DELETE /api/v1/session", s.handle(s.signOut, true))
 	mux.HandleFunc("GET /api/v1/updates", s.handle(s.updates, true))

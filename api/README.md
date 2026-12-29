@@ -55,4 +55,10 @@ older reactions. Show a large emoji without a selfie. Otherwise download the cur
 same access checks as a photo reaction. The selfie version itself grants no access. Deleting the reply keeps the
 saved selfie. Removing the selfie switches all reactions using that slot back to its emoji.
 
+Each entry in `memories` includes the server's prompt date. Download `memories/YYYY`, `memories/YYYY-MM` or
+`memories/{post-id}` for a ZIP of your retained posts, including those outside the current page. Each post has
+flat entries named `YYYY_MM_DD_<post-id>_front.jpg` and `YYYY_MM_DD_<post-id>_rear.jpg` with the stored JPEGs.
+A nonempty title adds `YYYY_MM_DD_<post-id>_title.txt` in UTF-8. Append `?camera=front` or `?camera=rear` to
+the single-post request for just that JPEG. Discard incomplete downloads if the stream fails.
+
 Validate from this directory with `npx --yes @redocly/cli@2.99.0 lint --extends=minimal openapi.yaml`.

@@ -437,12 +437,46 @@ paths:
                 type: array
                 items:
                   type: object
-                  required: [start, post]
+                  required: [start, date, post]
                   properties:
                     start: {type: integer, format: int64}
+                    date: {type: string, format: date, description: Prompt day in the server time zone}
                     post: {$ref: '#/components/schemas/Post'}
         '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        default: {$ref: '#/components/responses/Failure'}
+  /memories/{selection}:
+    get:
+      operationId: exportMemories
+      summary: Download your retained photos from a year, month or single post
+      parameters:
+        - name: selection
+          in: path
+          required: true
+          description: Server prompt year (YYYY), month (YYYY-MM) or post ID
+          schema:
+            oneOf:
+              - {type: string, pattern: '^[0-9]{4}(-0[1-9]|-1[0-2])?$'}
+              - {type: string, format: uuid}
+        - name: camera
+          in: query
+          description: Only with a post ID. Select one JPEG instead of the archive.
+          schema: {type: string, enum: [front, rear]}
+      responses:
+        '200':
+          description: Flat ZIP of stored JPEG pairs and optional UTF-8 titles, or the requested JPEG
+          headers:
+            Content-Disposition:
+              schema: {type: string}
+              description: Attachment with suggested filename
+          content:
+            application/zip:
+              schema: {type: string, format: binary}
+            image/jpeg:
+              schema: {type: string, format: binary}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {description: No matching retained posts of your own}
         default: {$ref: '#/components/responses/Failure'}
   /realmojis:
     get:
