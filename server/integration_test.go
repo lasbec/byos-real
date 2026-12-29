@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
@@ -19,7 +20,8 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-func TestPrivateFeed(t *testing.T) {
+func testDatabase(t testing.TB) *pgxpool.Pool {
+	t.Helper()
 	ctx := t.Context()
 	cfg, err := pgxpool.ParseConfig(os.Getenv("DATABASE_URL"))
 	if err != nil {
@@ -30,24 +32,36 @@ func TestPrivateFeed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer admin.Close()
+	t.Cleanup(admin.Close)
 	if _, err = admin.Exec(ctx, "CREATE SCHEMA "+ns); err != nil {
 		t.Fatal(err)
 	}
-	defer admin.Exec(ctx, "DROP SCHEMA "+ns+" CASCADE")
+	t.Cleanup(func() {
+		if _, err := admin.Exec(context.Background(), "DROP SCHEMA "+ns+" CASCADE"); err != nil {
+			t.Error(err)
+		}
+	})
 	cfg.ConnConfig.RuntimeParams["search_path"] = ns
 	db, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	t.Cleanup(db.Close)
+	if _, err := db.Exec(ctx, schema); err != nil {
+		t.Fatal(err)
+	}
+	return db
+}
+
+func TestPrivateFeed(t *testing.T) {
+	ctx := t.Context()
+	db := testDatabase(t)
 	exec := func(sql string, args ...any) {
 		t.Helper()
 		if _, err := db.Exec(ctx, sql, args...); err != nil {
 			t.Fatal(err)
 		}
 	}
-	exec(schema)
 	hash, err := bcrypt.GenerateFromPassword([]byte("test password"), bcrypt.MinCost)
 	if err != nil {
 		t.Fatal(err)
