@@ -1,10 +1,14 @@
 package main
 
 import (
+	"encoding/json"
+	"errors"
 	"math"
 	"net/http"
 	"regexp"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -94,4 +98,41 @@ func (s *server) memories(w http.ResponseWriter, r *http.Request, member string)
 		return err
 	}
 	return respond(w, 200, items)
+}
+
+type Profile struct {
+	DisplayName string `json:"displayName"`
+	Bio         string `json:"bio"`
+}
+
+func (s *server) profile(w http.ResponseWriter, r *http.Request, member string) error {
+	var profile Profile
+	err := s.db.QueryRow(r.Context(), `SELECT display_name,bio FROM members WHERE name=$1 AND NOT suspended
+ AND NOT pending AND (name=$2 OR are_friends($2,name))`, r.PathValue("username"), member).Scan(&profile.DisplayName, &profile.Bio)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return status(404)
+	}
+	if err != nil {
+		return err
+	}
+	return respond(w, 200, profile)
+}
+
+func (s *server) editProfile(w http.ResponseWriter, r *http.Request, member string) error {
+	if member != r.PathValue("username") {
+		return status(404)
+	}
+	var input struct{ DisplayName, Bio *string }
+	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&input)
+	if err != nil || input.DisplayName == nil || input.Bio == nil ||
+		utf8.RuneCountInString(*input.DisplayName) > 60 || utf8.RuneCountInString(*input.Bio) > 300 ||
+		strings.ContainsRune(*input.DisplayName+*input.Bio, 0) {
+		return status(400)
+	}
+	_, err = s.db.Exec(r.Context(), "UPDATE members SET display_name=$1,bio=$2 WHERE name=$3", *input.DisplayName, *input.Bio, member)
+	if err != nil {
+		return err
+	}
+	w.WriteHeader(204)
+	return nil
 }

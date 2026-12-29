@@ -5,11 +5,12 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
-	"github.com/jackc/pgx/v5"
-	"golang.org/x/crypto/bcrypt"
 	"log"
 	"net/http"
 	"strings"
+
+	"github.com/jackc/pgx/v5"
+	"golang.org/x/crypto/bcrypt"
 )
 
 type endpoint func(http.ResponseWriter, *http.Request, string) error
@@ -20,6 +21,8 @@ func (s status) Error() string { return http.StatusText(int(s)) }
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
 	s.mountAdmin(mux)
+	mux.HandleFunc("GET /api/v1/profiles/{username}", s.handle(s.profile, true))
+	mux.HandleFunc("PUT /api/v1/profiles/{username}", s.handle(s.editProfile, true))
 	mux.HandleFunc("GET /api/v1/photos/{id}/replies", s.handle(s.replies, true))
 	mux.HandleFunc("POST /api/v1/photos/{id}/replies", s.handle(s.reply, true))
 	mux.HandleFunc("GET /api/v1/replies/{replyId}", s.handle(s.reaction, true))

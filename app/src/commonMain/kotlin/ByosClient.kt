@@ -73,6 +73,9 @@ private data class Credentials(val username: String, val password: String)
 private data class Session(val token: String)
 
 @Serializable
+data class Profile(val displayName: String, val bio: String)
+
+@Serializable
 data class Relationship(val username: String, val state: String)
 
 @Serializable
@@ -182,6 +185,16 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
         )
         val response = send("posts/$prompt", HttpMethod.Post, body)
         json.decodeFromString<Post>(response.bodyAsText())
+    }
+
+    suspend fun profile(name: String): Profile = lock.withLock {
+        require(Regex("[a-zA-Z0-9_-]{1,40}").matches(name))
+        json.decodeFromString<Profile>(send("profiles/$name").bodyAsText())
+    }
+
+    suspend fun editProfile(name: String, profile: Profile): Unit = lock.withLock {
+        require(Regex("[a-zA-Z0-9_-]{1,40}").matches(name))
+        send("profiles/$name", HttpMethod.Put, json.encodeToString(profile))
     }
 
     suspend fun friends(): List<Relationship> = lock.withLock {

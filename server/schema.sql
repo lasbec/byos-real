@@ -12,6 +12,8 @@ CREATE TABLE IF NOT EXISTS settings (
 CREATE TABLE IF NOT EXISTS members (
     name text PRIMARY KEY,
     password_hash text NOT NULL,
+    display_name text NOT NULL DEFAULT '' CHECK (length(display_name)<=60),
+    bio text NOT NULL DEFAULT '' CHECK (length(bio)<=300),
     pending boolean NOT NULL DEFAULT false,
     suspended boolean NOT NULL DEFAULT false
 );
@@ -62,6 +64,12 @@ CREATE TABLE IF NOT EXISTS pending_deletions (
     due_at timestamptz NOT NULL DEFAULT now() + interval '1 minute'
 );
 
+CREATE OR REPLACE FUNCTION are_friends(viewer text, other_member text)
+RETURNS boolean LANGUAGE sql STABLE AS $$
+    SELECT EXISTS (SELECT FROM approvals WHERE member = viewer AND friend = other_member) AND
+           EXISTS (SELECT FROM approvals WHERE member = other_member AND friend = viewer)
+$$;
+
 CREATE OR REPLACE FUNCTION visible_posts(viewer text, active bigint)
 RETURNS SETOF posts LANGUAGE sql STABLE AS $$
     SELECT p.* FROM posts p JOIN members m ON m.name = p.author
@@ -69,10 +77,7 @@ RETURNS SETOF posts LANGUAGE sql STABLE AS $$
         p.author = viewer OR (
             p.prompt = active AND
             EXISTS (SELECT FROM posts WHERE author = viewer AND prompt = active) AND
-            (NOT (SELECT friends_only FROM settings) OR (
-                EXISTS (SELECT FROM approvals WHERE member = viewer AND friend = p.author) AND
-                EXISTS (SELECT FROM approvals WHERE member = p.author AND friend = viewer)
-            ))
+            (NOT (SELECT friends_only FROM settings) OR are_friends(viewer,p.author))
         )
     )
 $$;

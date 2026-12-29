@@ -104,6 +104,7 @@ internal fun Home(model: Community, today: Updates) {
                         else -> item {
                             Text(model.username, style = MaterialTheme.typography.headlineSmall)
                             Text(model.server, Modifier.padding(vertical = 12.dp))
+                            model.profile?.let { ProfileForm(model, it) }
                             Text("Daily prompt", fontWeight = FontWeight.SemiBold)
                             Text(date(today.current.start))
                             Text("To use another server, sign out first.", Modifier.padding(vertical = 12.dp))
@@ -218,9 +219,20 @@ private fun AddFriend(model: Community) {
 
 @Composable
 private fun FriendRow(model: Community, link: Relationship) {
+    var profile by remember(link) { mutableStateOf<Profile?>(null) }
+    profile?.let {
+        AlertDialog(
+            onDismissRequest = { profile = null },
+            title = { Text(it.displayName.ifBlank { link.username }) },
+            text = { Text("@${link.username}\n${it.bio}") },
+            confirmButton = { TextButton({ profile = null }) { Text("Close") } },
+        )
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(link.username, fontWeight = FontWeight.Bold)
+            Text(link.username, Modifier.clickable(enabled = link.state == "friends") {
+                model.launch { profile = model.client.profile(link.username) }
+            }, fontWeight = FontWeight.Bold)
             Text(when (link.state) {
                 "incoming" -> "Wants to be friends"
                 "outgoing" -> "Request sent"
@@ -268,5 +280,23 @@ private fun ReplyRow(model: Community, reply: Reply) {
         if (reply.author == model.username) {
             IconButton({ model.remove(reply) }, enabled = !model.busy) { Icon(Icons.Rounded.DeleteOutline, "Remove") }
         }
+    }
+}
+
+@Composable
+private fun ProfileForm(model: Community, profile: Profile) {
+    var displayName by remember(profile) { mutableStateOf(profile.displayName) }
+    var bio by remember(profile) { mutableStateOf(profile.bio) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Only friends can see your profile.")
+        OutlinedTextField(displayName, { displayName = it.take(60) }, Modifier.fillMaxWidth(),
+            label = { Text("Display name") }, singleLine = true)
+        OutlinedTextField(bio, { bio = it.take(300) }, Modifier.fillMaxWidth(),
+            label = { Text("About you") }, minLines = 2)
+        Button(
+            { model.updateProfile(Profile(displayName, bio)) },
+            enabled = !model.busy && Profile(displayName, bio) != profile,
+        ) { Text("Save profile") }
+        Spacer(Modifier.height(6.dp))
     }
 }

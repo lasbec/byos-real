@@ -30,6 +30,8 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         private set
     var today by mutableStateOf<Updates?>(null)
         private set
+    var profile by mutableStateOf<Profile?>(null)
+        private set
     var friends by mutableStateOf(emptyList<Relationship>())
         private set
     var memories by mutableStateOf(emptyList<Memory>())
@@ -111,6 +113,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
     fun refresh() = launch {
         applyUpdates(client.refresh())
         when (tab) {
+            Tab.Profile -> profile = client.profile(username)
             Tab.Friends -> friends = client.friends()
             Tab.Memories -> if (memories.isEmpty()) loadPage(null)
             else -> selected?.let { replies = client.replies(it.id) }
@@ -123,6 +126,12 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         tab = next
         if (next == Tab.Memories) memories = emptyList()
         refresh()
+    }
+
+    fun updateProfile(input: Profile) = launch {
+        client.editProfile(username, input)
+        profile = input
+        message = "Profile saved."
     }
 
     fun friend(name: String, approve: Boolean) = launch {
@@ -201,6 +210,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         today = null
         tab = Tab.Today
         memories = emptyList()
+        profile = null
         friends = emptyList()
         more = false
         discard()
