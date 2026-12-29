@@ -10,7 +10,8 @@ backend, and developers can implement the public interface independently.
 | [Reference backend](server/README.md) | Implements the contract for self-hosting. |
 | [Mobile app](app/README.md) | Connects to a compatible server configured by the user. |
 
-The repository currently contains the project structure and documentation. The API contract, backend, and mobile
-client are pending implementation.
+The first working flow covers local sign-in, daily schedules, private photo uploads and feed access.
+Run the [client integration test](app/README.md) to exercise the API over HTTPS with two accounts.
+Native mobile builds and the administration interface are pending.
 
 See [Repository Guidelines](AGENTS.md) for contribution guidance.

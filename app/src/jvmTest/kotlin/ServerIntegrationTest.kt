@@ -1,0 +1,55 @@
+package byosreal
+
+import io.ktor.client.engine.okhttp.OkHttp
+import java.awt.image.BufferedImage
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import javax.imageio.ImageIO
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
+
+class ServerIntegrationTest {
+    @Test
+    fun twoMembersExchangePhotos() = runBlocking {
+        val server = requireNotNull(System.getenv("BYOS_TEST_SERVER"))
+        val password = requireNotNull(System.getenv("BYOS_TEST_PASSWORD"))
+        val jpeg = ByteArrayOutputStream().apply {
+            ImageIO.write(BufferedImage(5, 6, BufferedImage.TYPE_INT_RGB), "jpeg", this)
+        }.toByteArray()
+        val engine = OkHttp.create()
+        try {
+            ByosClient(engine).use { alice ->
+                ByosClient(engine).use { bob ->
+                    val first = alice.signIn(server, "alice", password)
+                    assertFalse(first.unlocked)
+                    assertEquals(30, first.upcoming.size)
+                    val a = alice.publish(first.current.start, jpeg, jpeg)
+                    val second = bob.signIn(server, "bob", password)
+                    assertFalse(second.unlocked)
+                    assertEquals(404, assertFailsWith<ApiError> { bob.photo(a.id, Camera.FRONT) }.status)
+                    val b = bob.publish(second.current.start, jpeg, jpeg)
+                    assertEquals(setOf(a, b), bob.refresh().posts.toSet())
+                    for (camera in Camera.entries) {
+                        val bytes = bob.photo(a.id, camera)
+                        assertEquals(6, ImageIO.read(ByteArrayInputStream(bytes)).height)
+                    }
+                    assertTrue(alice.refresh().unlocked)
+                    bob.deletePost(b.id)
+                    assertFalse(bob.refresh().unlocked)
+                    assertEquals(404, assertFailsWith<ApiError> { bob.photo(a.id, Camera.REAR) }.status)
+                    bob.signOut()
+                    assertNull(bob.updates)
+                    alice.deletePost(a.id)
+                    alice.signOut()
+                }
+            }
+        } finally {
+            engine.close()
+        }
+    }
+}

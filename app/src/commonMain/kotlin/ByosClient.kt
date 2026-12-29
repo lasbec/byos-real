@@ -1,0 +1,142 @@
+package byosreal
+
+import io.ktor.client.HttpClient
+import io.ktor.client.call.body
+import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.forms.MultiPartFormDataContent
+import io.ktor.client.request.forms.formData
+import io.ktor.client.request.request
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.URLProtocol
+import io.ktor.http.Url
+import io.ktor.http.contentType
+import io.ktor.http.encodedPath
+import io.ktor.http.isSuccess
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+@Serializable
+data class Prompt(val start: Long, val deadline: Long)
+
+@Serializable
+data class Post(val id: String, val author: String, val late: Boolean)
+
+@Serializable
+data class Updates(
+    val current: Prompt,
+    val upcoming: List<Prompt>,
+    val unlocked: Boolean,
+    val posts: List<Post>,
+)
+
+@Serializable
+private data class Credentials(val username: String, val password: String)
+
+@Serializable
+private data class Session(val token: String)
+
+enum class Camera { FRONT, REAR }
+
+class ApiError(val status: Int) : Exception("Server returned HTTP $status")
+
+class ByosClient(engine: HttpClientEngine) : AutoCloseable {
+    private val http = HttpClient(engine) { followRedirects = false }
+    private val json = Json { ignoreUnknownKeys = true }
+    private val lock = Mutex()
+    private var base: String? = null
+    private var session: Session? = null
+
+    var updates: Updates? = null
+        private set
+
+    suspend fun signIn(server: String, username: String, password: String): Updates = lock.withLock {
+        check(session == null) { "Sign out before switching servers" }
+        val url = Url(server)
+        require(url.protocol == URLProtocol.HTTPS && server.startsWith("https://", ignoreCase = true))
+        require(url.host.isNotEmpty() && url.user == null && url.password == null)
+        require(url.encodedPath in listOf("", "/") && url.parameters.isEmpty() && url.fragment.isEmpty())
+        base = url.toString().trimEnd('/') + "/api/v1"
+        try {
+            val response = send("session", HttpMethod.Post, json.encodeToString(Credentials(username, password)))
+            session = json.decodeFromString<Session>(response.bodyAsText())
+            refreshLocked()
+        } catch (failure: Throwable) {
+            clear()
+            throw failure
+        }
+    }
+
+    suspend fun signOut() = lock.withLock {
+        try {
+            if (session != null) send("session", HttpMethod.Delete)
+        } finally {
+            clear()
+        }
+    }
+
+    suspend fun refresh(): Updates = lock.withLock { refreshLocked() }
+
+    suspend fun publish(prompt: Long, front: ByteArray, rear: ByteArray): Post = lock.withLock {
+        require(prompt == updates?.current?.start)
+        val jpeg = Headers.build { append(HttpHeaders.ContentType, "image/jpeg") }
+        val body = MultiPartFormDataContent(
+            formData {
+                append("front", front, jpeg)
+                append("rear", rear, jpeg)
+            },
+        )
+        val response = send("posts/$prompt", HttpMethod.Post, body)
+        json.decodeFromString<Post>(response.bodyAsText())
+    }
+
+    suspend fun photo(id: String, camera: Camera): ByteArray = lock.withLock {
+        send("photos/${postId(id)}/${camera.name.lowercase()}").body<ByteArray>()
+    }
+
+    suspend fun deletePost(id: String) = lock.withLock {
+        send("photos/${postId(id)}", HttpMethod.Delete)
+        updates = null
+    }
+
+    private fun postId(id: String): String {
+        require(Regex("[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}").matches(id))
+        return id
+    }
+
+    private suspend fun refreshLocked(): Updates {
+        val response = send("updates")
+        return json.decodeFromString<Updates>(response.bodyAsText()).also { updates = it }
+    }
+
+    private suspend fun send(path: String, method: HttpMethod = HttpMethod.Get, payload: Any? = null): HttpResponse {
+        val response = http.request("${checkNotNull(base)}/$path") {
+            this.method = method
+            session?.let { bearerAuth(it.token) }
+            if (payload is String) contentType(ContentType.Application.Json)
+            if (payload != null) setBody(payload)
+        }
+        if (response.status.value == 401) clear()
+        if (!response.status.isSuccess()) throw ApiError(response.status.value)
+        return response
+    }
+
+    private fun clear() {
+        updates = null
+        session = null
+        base = null
+    }
+
+    override fun close() {
+        clear()
+        http.close()
+    }
+}
