@@ -139,10 +139,26 @@ class ScreenIntegrationTest {
             ui.onNodeWithText("Comments and reactions").performScrollTo().performClick()
             waitFor("Comment")
             ui.onNode(hasSetTextAction() and hasText("Comment")).performTextInput("A test comment")
-            ui.onNodeWithContentDescription("Post comment").performScrollTo().performClick()
-            ui.waitUntil(7_000) {
-                ui.onAllNodes(hasText("A test comment") and !hasSetTextAction()).fetchSemanticsNodes().isNotEmpty()
-            }
+            val send = hasContentDescription("Post comment") and isEnabled()
+            ui.waitUntil(7_000) { ui.onAllNodes(send).fetchSemanticsNodes().isNotEmpty() }
+            ui.onNode(send).performScrollTo().performClick()
+            val draft = hasSetTextAction() and hasText("A test comment")
+            ui.waitUntil(7_000) { ui.onAllNodes(draft).fetchSemanticsNodes().isEmpty() }
+            val list = ui.onNode(hasScrollToIndexAction())
+            val comment = hasText("A test comment") and !hasSetTextAction()
+            list.performScrollToNode(comment)
+            ui.onNode(comment).assertIsDisplayed()
+            val cameraAction = hasContentDescription("Take a photo comment")
+            list.performScrollToNode(cameraAction)
+            ui.onNode(cameraAction).performClick()
+            waitFor("Photo comment")
+            ui.onNodeWithText("Retake").performClick()
+            ui.onNodeWithText("Send").assertIsEnabled().performClick()
+            ui.waitUntil(7_000) { ui.onAllNodesWithText("Photo comment").fetchSemanticsNodes().isEmpty() }
+            list.performScrollToNode(hasContentDescription("Remove photo comment"))
+            val photo = hasContentDescription("Photo reaction")
+            ui.waitUntil(7_000) { ui.onAllNodes(photo).fetchSemanticsNodes().isNotEmpty() }
+            ui.onNode(photo).assertIsDisplayed()
             ui.onNodeWithContentDescription("Back").performClick()
             ui.onNodeWithContentDescription("Delete post").performClick()
             ui.onNodeWithText("Delete").performClick()
