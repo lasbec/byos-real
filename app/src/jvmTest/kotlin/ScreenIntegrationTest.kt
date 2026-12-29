@@ -27,13 +27,19 @@ class ScreenIntegrationTest {
         val server = requireNotNull(System.getenv("BYOS_TEST_SERVER"))
         val password = requireNotNull(System.getenv("BYOS_TEST_PASSWORD"))
         val camera = object : Device {
+            var failNextDecode = false
             override suspend fun capture() = Capture(reaction(), reaction())
             override suspend fun reaction() = ByteArrayOutputStream().apply {
                 ImageIO.write(BufferedImage(5, 6, BufferedImage.TYPE_INT_RGB), "jpeg", this)
             }.toByteArray()
 
-            override suspend fun decode(jpeg: ByteArray): ImageBitmap =
-                Image.makeFromEncoded(jpeg).toComposeImageBitmap()
+            override suspend fun decode(jpeg: ByteArray): ImageBitmap {
+                if (failNextDecode) {
+                    failNextDecode = false
+                    error("Temporary image failure")
+                }
+                return Image.makeFromEncoded(jpeg).toComposeImageBitmap()
+            }
 
             override fun schedule(prompts: List<Prompt>) = Unit
         }
@@ -57,8 +63,22 @@ class ScreenIntegrationTest {
             waitFor("Take photos")
             ui.onNodeWithText("Take photos").performClick()
             waitFor("Post now")
+            ui.runOnIdle { camera.failNextDecode = true }
             ui.onNodeWithText("Post now").performClick()
             waitFor("Comments and reactions")
+            val retry = hasContentDescription("Retry loading", substring = true)
+            ui.waitUntil(7_000) { ui.onAllNodes(retry).fetchSemanticsNodes().isNotEmpty() }
+            ui.onNode(retry).performClick()
+            val pair = hasContentDescription("Front photo") and hasContentDescription("Rear photo")
+            ui.waitUntil(7_000) { ui.onAllNodes(pair).fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithText("Comments and reactions").performScrollTo().performClick()
+            waitFor("Comment")
+            ui.onNode(hasSetTextAction() and hasText("Comment")).performTextInput("A test comment")
+            ui.onNodeWithContentDescription("Post comment").performScrollTo().performClick()
+            ui.waitUntil(7_000) {
+                ui.onAllNodes(hasText("A test comment") and !hasSetTextAction()).fetchSemanticsNodes().isNotEmpty()
+            }
+            ui.onNodeWithContentDescription("Back").performClick()
             ui.onNodeWithContentDescription("Delete post").performClick()
             ui.onNodeWithText("Delete").performClick()
             waitFor("Take photos")

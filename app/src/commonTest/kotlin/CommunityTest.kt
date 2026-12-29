@@ -7,9 +7,11 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.job
 import kotlinx.coroutines.test.runTest
@@ -27,7 +29,9 @@ class CommunityTest {
     @Test
     fun scheduleChangesInvalidateUnsentPhotosAndSignOutClearsPrivateData() = runTest {
         var current = 10
+        var unavailable = false
         val engine = MockEngine { request ->
+            if (unavailable) return@MockEngine respond("", HttpStatusCode.ServiceUnavailable)
             when (request.url.segments.last()) {
                 "session" -> respond("""{"token":"test"}""")
                 "updates" -> respond(
@@ -57,9 +61,18 @@ class CommunityTest {
             community.capture()
             coroutineContext.job.children.toList().joinAll()
             assertSame(original, community.draft)
+            unavailable = true
+            community.refresh()
+            coroutineContext.job.children.toList().joinAll()
+            assertTrue(community.refreshFailed)
+            assertFalse(community.refreshing)
+            assertSame(original, community.draft)
+            assertEquals(10L, community.today?.current?.start)
+            unavailable = false
             current = 20
             community.refresh()
             coroutineContext.job.children.toList().joinAll()
+            assertFalse(community.refreshFailed)
             assertNull(community.draft)
             community.signOut()
             coroutineContext.job.children.toList().joinAll()

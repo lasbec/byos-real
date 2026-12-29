@@ -19,6 +19,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -58,7 +61,8 @@ fun ByosApp(
                             NavigationBarItem(
                                 selected = model.tab == tab,
                                 onClick = { model.switchTo(tab) },
-                                icon = { Icon(icon, tab.name) },
+                                enabled = !model.busy,
+                                icon = { Icon(icon, null) },
                                 label = { Text(tab.name) },
                                 colors = NavigationBarItemDefaults.colors(
                                     indicatorColor = colors.primary.copy(alpha = .14f),
@@ -74,11 +78,21 @@ fun ByosApp(
                 Modifier.padding(padding).fillMaxSize().imePadding(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth()) else Spacer(Modifier.height(4.dp))
+                if (model.busy && !model.refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
+                else Spacer(Modifier.height(4.dp))
+                if (model.refreshFailed) {
+                    Surface(color = colors.secondaryContainer) {
+                        Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Refresh failed. Content may be out of date.",
+                                Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
+                            TextButton(model::refresh, enabled = !model.busy) { Text("Retry") }
+                        }
+                    }
+                }
                 model.message?.let {
                     Surface(color = colors.errorContainer) {
                         Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(it, Modifier.weight(1f))
+                            Text(it, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
                             IconButton({ model.message = null }) { Icon(Icons.Rounded.Close, "Dismiss") }
                         }
                     }

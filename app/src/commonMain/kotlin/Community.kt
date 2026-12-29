@@ -43,6 +43,10 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         private set
     var busy by mutableStateOf(false)
         private set
+    var refreshing by mutableStateOf(false)
+        private set
+    var refreshFailed by mutableStateOf(false)
+        private set
     var message by mutableStateOf<String?>(null)
     var selected by mutableStateOf<Post?>(null)
         private set
@@ -64,8 +68,10 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                failed(error)
+                if (refreshing && (error !is ApiError || error.status != 401)) refreshFailed = true
+                else failed(error)
             } finally {
+                refreshing = false
                 busy = false
             }
         }
@@ -114,7 +120,10 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         device.schedule(updates.upcoming)
     }
 
-    fun refresh() = launch {
+    fun refresh() = launch { refreshContent() }
+
+    private suspend fun refreshContent() {
+        refreshing = true
         applyUpdates(client.refresh())
         when (tab) {
             Tab.Profile -> profile = client.profile(username)
@@ -122,6 +131,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
             Tab.Memories -> if (memories.isEmpty()) loadPage(null)
             else -> selected?.let { replies = client.replies(it.id) }
         }
+        refreshFailed = false
     }
 
     fun switchTo(next: Tab) {
@@ -141,8 +151,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
     fun friend(name: String, approve: Boolean) = launch {
         client.setFriend(name, approve)
         if (approve && friendName == name) friendName = ""
-        friends = client.friends()
-        applyUpdates(client.refresh())
+        refreshContent()
     }
 
     private suspend fun loadPage(before: Long?) {
@@ -163,7 +172,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         val pair = checkNotNull(draft)
         client.publish(checkNotNull(today).current.start, pair.front, pair.rear)
         discard()
-        applyUpdates(client.refresh())
+        refreshContent()
     }
 
     fun deletePost(post: Post) = launch {
@@ -171,7 +180,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         memories = memories.filterNot { it.post.id == post.id }
         closePost()
         today = today?.let { if (post in it.posts) it.copy(unlocked = false, posts = emptyList()) else it }
-        applyUpdates(client.refresh())
+        refreshContent()
     }
 
     fun openPost(post: Post) = launch {
@@ -223,6 +232,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         server = ""
         username = ""
         today = null
+        refreshFailed = false
         tab = Tab.Today
         memories = emptyList()
         profile = null

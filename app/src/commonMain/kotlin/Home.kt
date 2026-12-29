@@ -99,7 +99,7 @@ internal fun Home(model: Community, today: Updates) {
             }
             IconButton(model::refresh, enabled = !model.busy) { Icon(Icons.Rounded.Refresh, "Refresh") }
         }
-        PullToRefreshBox(isRefreshing = false, onRefresh = model::refresh) {
+        PullToRefreshBox(isRefreshing = model.refreshing, onRefresh = model::refresh) {
             key(title) {
                 LazyColumn(
                     Modifier.fillMaxSize(),
@@ -125,7 +125,7 @@ internal fun Home(model: Community, today: Updates) {
                             items(today.posts, key = { it.id }) { PostItem(model, it, true) }
                         }
                         model.tab == Tab.Memories -> {
-                            if (model.memories.isEmpty() && !model.busy) {
+                            if (model.memories.isEmpty() && !model.busy && !model.refreshFailed) {
                                 item { Text("Your previous posts will appear here.") }
                             }
                             items(model.memories, key = { it.post.id }) {
@@ -207,14 +207,17 @@ private fun PostItem(model: Community, post: Post, conversation: Boolean) {
 @Composable
 private fun PhotoPair(model: Community, id: String?, capture: Capture?) {
     var frontLarge by remember(id, capture) { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth().aspectRatio(.89f).clip(corners).clickable { frontLarge = !frontLarge }) {
+    val swap = if (frontLarge) "Enlarge rear photo" else "Enlarge front photo"
+    Box(Modifier.fillMaxWidth().aspectRatio(.89f).clip(corners).clickable(onClickLabel = swap) {
+        frontLarge = !frontLarge
+    }) {
         for (main in listOf(true, false)) {
             val camera = if (frontLarge == main) Camera.FRONT else Camera.REAR
             val layout = if (main) Modifier.fillMaxSize() else Modifier.padding(12.dp)
                 .fillMaxWidth(.32f).aspectRatio(.82f).clip(corners)
                 .background(MaterialTheme.colorScheme.surface).padding(3.dp).clip(corners)
             key(camera) {
-                Photo(model, id ?: capture, camera.name, layout) {
+                Photo(model, id ?: capture, if (camera == Camera.FRONT) "Front photo" else "Rear photo", layout) {
                     if (capture == null) model.client.photo(checkNotNull(id), camera)
                     else if (camera == Camera.FRONT) capture.front else capture.rear
                 }
@@ -227,7 +230,8 @@ private fun PhotoPair(model: Community, id: String?, capture: Capture?) {
 private fun Photo(model: Community, id: Any?, label: String, modifier: Modifier, fetch: suspend () -> ByteArray) {
     var image by remember(id, label) { mutableStateOf<ImageBitmap?>(null) }
     var failed by remember(id, label) { mutableStateOf(false) }
-    LaunchedEffect(id, label) {
+    var attempt by remember(id, label) { mutableIntStateOf(0) }
+    LaunchedEffect(id, label, attempt) {
         try {
             image = model.device.decode(fetch())
         } catch (cancelled: CancellationException) {
@@ -239,8 +243,11 @@ private fun Photo(model: Community, id: Any?, label: String, modifier: Modifier,
     }
     Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         image?.let { Image(it, label, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-        if (failed) Icon(Icons.Rounded.BrokenImage, "Image unavailable")
-        else if (image == null) CircularProgressIndicator(Modifier.size(24.dp))
+        if (failed) {
+            FilledTonalIconButton({ failed = false; attempt++ }) {
+                Icon(Icons.Rounded.Refresh, "Retry loading ${label.lowercase()}")
+            }
+        } else if (image == null) CircularProgressIndicator(Modifier.size(24.dp))
     }
 }
 
@@ -254,7 +261,10 @@ private fun AddFriend(model: Community) {
                 Icon(Icons.Rounded.PersonAdd, "Send request")
             }
         })
-    Text("Both people must accept before a friendship starts.", Modifier.padding(vertical = 10.dp))
+    val hint = if (model.friends.isEmpty() && !model.refreshFailed && !model.busy) {
+        "Add your first friend by username. Both of you must accept."
+    } else "Both people must accept before a friendship starts."
+    Text(hint, Modifier.padding(vertical = 10.dp))
 }
 
 @Composable
