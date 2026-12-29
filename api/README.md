@@ -29,6 +29,8 @@ Fetch `updates` at sign-in, on launch and on every refresh, even while the feed 
 schedule with the returned snapshot. All times are Unix seconds in UTC. The latest started prompt stays active
 until the next starts. Upload for the displayed prompt only. The server marks a post late if it receives the
 complete request after the prompt deadline plus five seconds. The phone clock and camera timestamps do not count.
+The optional `capturedAt` is the first shutter time of the submitted pair, in Unix seconds. Replace it on retake.
+Display it beside “Late” in the viewer's time zone when available. It is the author's unverified device time.
 
 Each account may have one post for the active prompt. Deleting it locks the feed again. A locked feed has no
 posts. Once unlocked, it includes your post and posts by eligible members for that prompt. In friends-only

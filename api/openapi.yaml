@@ -212,6 +212,7 @@ paths:
               required: [front, rear]
               properties:
                 title: {$ref: '#/components/schemas/Title'}
+                capturedAt: {$ref: '#/components/schemas/CaptureTime'}
                 front: {type: string, format: binary}
                 rear: {type: string, format: binary}
             encoding:
@@ -550,6 +551,7 @@ components:
         start: {type: integer, format: int64}
         deadline: {type: integer, format: int64, description: Before the five-second grace period}
     Title: {type: string, maxLength: 64, description: One line of UTF-8 text}
+    CaptureTime: {type: integer, format: int64, minimum: 0, maximum: 253402300799}
     Post:
       type: object
       required: [id, author, late]
@@ -559,6 +561,7 @@ components:
         title: {$ref: '#/components/schemas/Title'}
         excuse: {type: string}
         late: {type: boolean}
+        capturedAt: {$ref: '#/components/schemas/CaptureTime'}
   responses:
     Invalid: {description: Invalid request or malformed JPEG}
     Unauthorized: {description: Missing or rejected credentials}

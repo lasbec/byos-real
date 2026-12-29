@@ -18,6 +18,13 @@ import kotlinx.coroutines.test.runTest
 
 class CommunityTest {
     @Test
+    fun lateTimeUsesTheViewingZone() {
+        assertEquals("Late", lateLabel(null))
+        assertEquals("Late · 01:01", lateLabel(60, kotlinx.datetime.TimeZone.of("Europe/Berlin")))
+        assertEquals("Late · 19:01", lateLabel(60, kotlinx.datetime.TimeZone.of("America/New_York")))
+    }
+
+    @Test
     fun countdownUsesThePromptDeadlineAndStillAllowsLatePosts() {
         val prompt = Prompt(100, 220)
         assertEquals("2:00 left to post on time", postingWindow(prompt, 90))
@@ -41,7 +48,7 @@ class CommunityTest {
                 else -> error("Unexpected request")
             }
         }
-        var next: Capture? = Capture(byteArrayOf(1), byteArrayOf(2))
+        var next: Capture? = Capture(byteArrayOf(1), byteArrayOf(2), 10)
         var scheduled = emptyList<Prompt>()
         val device = object : Device {
             override suspend fun capture(first: Camera) = next
@@ -63,16 +70,21 @@ class CommunityTest {
             community.back()
             coroutineContext.job.children.toList().joinAll()
             assertSame(original, community.draft)
+            next = original.copy(capturedAt = 19)
+            community.capture()
+            coroutineContext.job.children.toList().joinAll()
+            val retaken = assertNotNull(community.draft)
+            assertEquals(19L, retaken.capturedAt)
             next = null
             community.capture()
             coroutineContext.job.children.toList().joinAll()
-            assertSame(original, community.draft)
+            assertSame(retaken, community.draft)
             unavailable = true
             community.refresh()
             coroutineContext.job.children.toList().joinAll()
             assertTrue(community.refreshFailed)
             assertFalse(community.refreshing)
-            assertSame(original, community.draft)
+            assertSame(retaken, community.draft)
             assertEquals(10L, community.today?.current?.start)
             unavailable = false
             current = 20

@@ -5,7 +5,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 
-internal class CaptureSequence(private val first: Camera?) {
+@OptIn(kotlin.time.ExperimentalTime::class)
+internal class CaptureSequence(
+    private val first: Camera?,
+    private val now: () -> Long = { kotlin.time.Clock.System.now().epochSeconds },
+) {
+    private var capturedAt: Long? = null
     private var initial by mutableStateOf<ByteArray?>(null)
     val selfie get() = first == null
     val second get() = initial != null
@@ -39,6 +44,7 @@ internal class CaptureSequence(private val first: Camera?) {
 
     fun shoot(trigger: () -> Unit) {
         if (!ready) return
+        if (!second && !selfie) capturedAt = now()
         capturing = true
         seconds = null
         trigger()
@@ -59,7 +65,7 @@ internal class CaptureSequence(private val first: Camera?) {
         val previous = initial
         when {
             first == null -> done(Capture(jpeg, jpeg))
-            previous != null -> done(Capture.fromSequence(first, previous, jpeg))
+            previous != null -> done(Capture.fromSequence(first, previous, jpeg, capturedAt))
             else -> {
                 switching = true
                 delay(400)

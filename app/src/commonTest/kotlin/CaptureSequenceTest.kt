@@ -13,7 +13,8 @@ class CaptureSequenceTest {
     @Test
     fun bothOrdersWaitForLivePreviewAndKeepFirstPhotoAcrossRetries() = runTest {
         for (first in Camera.entries) {
-            val sequence = CaptureSequence(first)
+            var now = 100L
+            val sequence = CaptureSequence(first) { now }
             val front = byteArrayOf(1)
             val rear = byteArrayOf(2)
             val frontFirst = first == Camera.FRONT
@@ -22,6 +23,7 @@ class CaptureSequenceTest {
             sequence.preview(true)
             sequence.shoot {}
             sequence.saved(if (frontFirst) front else rear) { error("Missing second image") }
+            now += 10
             assertEquals(!frontFirst, sequence.front)
             sequence.countdown { error("No second preview") }
             sequence.fail()
@@ -49,7 +51,7 @@ class CaptureSequenceTest {
             assertEquals(1, shots)
             var pair: Capture? = null
             sequence.saved(if (frontFirst) rear else front) { pair = it }
-            assertEquals(Capture(front, rear), pair)
+            assertEquals(Capture(front, rear, 100L), pair)
         }
     }
 }

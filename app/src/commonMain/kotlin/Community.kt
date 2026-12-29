@@ -8,10 +8,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-data class Capture(val front: ByteArray, val rear: ByteArray) {
+data class Capture(val front: ByteArray, val rear: ByteArray, val capturedAt: Long? = null) {
     companion object {
-        fun fromSequence(first: Camera, initial: ByteArray, second: ByteArray): Capture =
-            if (first == Camera.FRONT) Capture(initial, second) else Capture(second, initial)
+        fun fromSequence(first: Camera, initial: ByteArray, second: ByteArray, capturedAt: Long? = null): Capture =
+            if (first == Camera.FRONT) Capture(initial, second, capturedAt) else Capture(second, initial, capturedAt)
     }
 }
 
@@ -227,7 +227,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
 
     fun publish() = launch {
         val pair = checkNotNull(draft)
-        client.publish(checkNotNull(today).current.start, pair.front, pair.rear, title)
+        client.publish(checkNotNull(today).current.start, pair.front, pair.rear, title, pair.capturedAt)
         discard()
         refreshContent()
     }

@@ -37,6 +37,13 @@ internal fun date(seconds: Long): String {
     return "${time.date}  ·  ${time.time.toString().take(5)}"
 }
 
+@OptIn(kotlin.time.ExperimentalTime::class)
+internal fun lateLabel(capturedAt: Long?, zone: TimeZone = TimeZone.currentSystemDefault()): String {
+    if (capturedAt == null) return "Late"
+    val local = Instant.fromEpochSeconds(capturedAt).toLocalDateTime(zone)
+    return "Late · ${local.time.toString().take(5)}"
+}
+
 internal fun postingWindow(prompt: Prompt, now: Long): String {
     val remaining = prompt.deadline - now.coerceAtLeast(prompt.start)
     if (remaining <= 0) return "Window closed · You can still post"
@@ -188,7 +195,7 @@ private fun PostItem(model: Community, post: Post, conversation: Boolean) {
     var confirm by remember(post.id) { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(post.author, Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        if (post.late) Text("Late", color = MaterialTheme.colorScheme.primary)
+        if (post.late) Text(lateLabel(post.capturedAt), color = MaterialTheme.colorScheme.primary)
         if (post.author == model.username) {
             IconButton({ confirm = true }) { Icon(Icons.Rounded.DeleteOutline, "Delete post") }
         }

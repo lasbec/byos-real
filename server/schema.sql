@@ -92,6 +92,7 @@ CREATE TABLE IF NOT EXISTS posts (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     author text NOT NULL REFERENCES members,
     prompt bigint NOT NULL REFERENCES prompts(start_at),
+    captured_at bigint,
     title text NOT NULL DEFAULT '' CHECK (length(title)<=64),
     excuse text NOT NULL DEFAULT '' CHECK (length(excuse)<=36),
     late boolean NOT NULL,

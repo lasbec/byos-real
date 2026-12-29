@@ -33,7 +33,8 @@ internal val usernamePattern = Regex("[a-zA-Z0-9_-]{1,40}")
 data class Prompt(val start: Long, val deadline: Long)
 
 @Serializable
-data class Post(val id: String, val author: String, val late: Boolean, val title: String = "", val excuse: String = "")
+data class Post(val id: String, val author: String, val late: Boolean, val title: String = "", val excuse: String = "",
+    val capturedAt: Long? = null)
 
 @Serializable
 data class Updates(
@@ -204,11 +205,14 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
 
     suspend fun refresh(): Updates = lock.withLock { refreshLocked() }
 
-    suspend fun publish(prompt: Long, front: ByteArray, rear: ByteArray, title: String = ""): Post = lock.withLock {
+    suspend fun publish(
+        prompt: Long, front: ByteArray, rear: ByteArray, title: String = "", capturedAt: Long? = null,
+    ): Post = lock.withLock {
         require(prompt == updates?.current?.start)
         val jpeg = Headers.build { append(HttpHeaders.ContentType, "image/jpeg") }
         val body = MultiPartFormDataContent(
             formData {
+                capturedAt?.let { append("capturedAt", it.toString()) }
                 if (title.isNotEmpty()) append("title", title)
                 append("front", front, jpeg)
                 append("rear", rear, jpeg)
