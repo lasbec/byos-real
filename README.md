@@ -27,5 +27,6 @@ npx and the prerequisites in [app/README.md](app/README.md). It requires no emul
 
 [Checks](.github/workflows/checks.yml) runs the unit suite, Android debug build and Android lint on pull requests
 and pushes to main. Run it manually for a significant change or push a `v*` tag to include the extended suite and
-the two server image architectures. The workflow retains successful build artifacts for seven days.
-The APK is for testing. The workflow does not sign releases or publish images to a registry.
+the two server image architectures. The workflow retains build artifacts for seven days.
+Pushes and manual runs on `main` publish a signed APK after the required checks pass.
+See the [Android downloads](app/README.md#android-downloads).
