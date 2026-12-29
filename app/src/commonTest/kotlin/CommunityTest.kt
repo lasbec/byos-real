@@ -114,7 +114,7 @@ class CommunityTest {
                     val before = request.url.parameters["before"]?.toInt() ?: 32
                     val page = (minOf(before - 1, retained) downTo 1).take(30)
                     respond(page.joinToString(",", "[", "]") { n ->
-                        """{"start":$n,"post":{"id":"$n","author":"alice","late":false}}"""
+                        """{"start":$n,"date":"2026-01-01","post":{"id":"$n","author":"alice","late":false}}"""
                     })
                 }
                 else -> error("Unexpected request")

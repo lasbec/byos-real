@@ -4,13 +4,17 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.HttpTimeoutConfig
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.header
+import io.ktor.client.request.prepareGet
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.Headers
@@ -18,14 +22,21 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
+import io.ktor.http.contentLength
 import io.ktor.http.contentType
 import io.ktor.http.encodedPath
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.isSuccess
+import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+
+internal fun resourceId(id: String): String {
+    require(Regex("[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}").matches(id))
+    return id
+}
 
 internal val usernamePattern = Regex("[a-zA-Z0-9_-]{1,40}")
 
@@ -93,7 +104,7 @@ data class Person(val username: String, val displayName: String)
 data class Relationship(val username: String, val state: String)
 
 @Serializable
-data class Memory(val start: Long, val post: Post)
+data class Memory(val start: Long, val post: Post, val date: String)
 
 @Serializable
 data class RealMoji(val slot: Int, val emoji: String, val selfie: String = "")
@@ -259,6 +270,30 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
         json.decodeFromString<List<Memory>>(send(path).bodyAsText())
     }
 
+    suspend fun download(file: MemoryDownload, write: (ByteArray, Int) -> Unit) = lock.withLock {
+        http.prepareGet("${checkNotNull(base)}/memories/${file.path}") {
+            bearerAuth(checkNotNull(session).token)
+            timeout {
+                requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+                socketTimeoutMillis = 90_000
+            }
+        }.execute { response ->
+            checkResponse(response)
+            check(response.status.value == 200 && response.contentType()?.withoutParameters().toString() == file.type)
+            val channel = response.bodyAsChannel()
+            val buffer = ByteArray(64 * 1024)
+            var bytes = 0L
+            while (true) {
+                val count = channel.readAvailable(buffer)
+                if (count < 0) break
+                write(buffer, count)
+                bytes += count
+            }
+            channel.closedCause?.let { throw it }
+            check(bytes > 0 && (response.contentLength() ?: bytes) == bytes)
+        }
+    }
+
     suspend fun replies(id: String): List<Reply> = lock.withLock {
         json.decodeFromString<List<Reply>>(send("photos/${resourceId(id)}/replies").bodyAsText())
     }
@@ -332,11 +367,6 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
         updates = null
     }
 
-    private fun resourceId(id: String): String {
-        require(Regex("[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}").matches(id))
-        return id
-    }
-
     private suspend fun refreshLocked(): Updates {
         val previous = updates
         val validator = previous?.let { updatesTag }
@@ -365,12 +395,16 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
         if (validator != null && response.status.value == 304 && response.headers[HttpHeaders.ETag] == validator) {
             return response
         }
+        checkResponse(response)
+        return response
+    }
+
+    private fun checkResponse(response: HttpResponse) {
         if (response.status.value == 401) {
             clear()
             storage?.save(null)
         }
         if (!response.status.isSuccess()) throw ApiError(response.status.value, response.headers["Invitation-Status"])
-        return response
     }
 
     private fun clear() {
