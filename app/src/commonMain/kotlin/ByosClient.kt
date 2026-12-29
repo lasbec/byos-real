@@ -141,6 +141,18 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
         }
     }
 
+    suspend fun invitations(): InviteAccess = lock.withLock {
+        json.decodeFromString<InviteAccess>(send("invitations").bodyAsText())
+    }
+
+    suspend fun createInvitation(days: Int, maxUses: Int, grant: String): Unit = lock.withLock {
+        send("invitations", HttpMethod.Post, json.encodeToString(InviteOptions(days, maxUses, grant)))
+    }
+
+    suspend fun revokeInvitation(id: String): Unit = lock.withLock {
+        send("invitations/${resourceId(id)}", HttpMethod.Delete)
+    }
+
     suspend fun serverInfo(server: String): ServerInfo = lock.withLock {
         check(session == null)
         val response = send("server", endpoint = origin(server) + "/api/v1")

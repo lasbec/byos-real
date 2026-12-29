@@ -18,6 +18,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private class PreviewDevice(private val frame: Frame) : Device {
+    override fun shareInvitation(link: String) {
+        val text = java.awt.datatransfer.StringSelection(link)
+        frame.toolkit.systemClipboard.setContents(text, null)
+        javax.swing.JOptionPane.showMessageDialog(frame, "Invitation link copied.")
+    }
+
     private suspend fun choose(title: String): ByteArray? {
         val file = suspendCancellableCoroutine<File?> { result ->
             EventQueue.invokeLater {

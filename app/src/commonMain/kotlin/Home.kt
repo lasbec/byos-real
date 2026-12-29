@@ -32,7 +32,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
 @OptIn(kotlin.time.ExperimentalTime::class)
-private fun date(seconds: Long): String {
+internal fun date(seconds: Long): String {
     val time = Instant.fromEpochSeconds(seconds).toLocalDateTime(TimeZone.currentSystemDefault())
     return "${time.date}  ·  ${time.time.toString().take(5)}"
 }
@@ -143,6 +143,10 @@ internal fun Home(model: Community, today: Updates) {
                         }
                         model.tab == Tab.Friends -> {
                             item { AddFriend(model) }
+                            model.inviteAccess?.takeIf { it.right != "none" }?.let { access ->
+                                item { InvitationForm(model, access) }
+                                items(access.links) { InvitationRow(model, it, access.enabled) }
+                            }
                             items(model.friends, key = { it.username }) { FriendRow(model, it) }
                         }
                         else -> item {

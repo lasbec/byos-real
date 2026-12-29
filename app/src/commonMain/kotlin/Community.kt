@@ -16,6 +16,7 @@ data class Capture(val front: ByteArray, val rear: ByteArray) {
 }
 
 interface Device {
+    fun shareInvitation(link: String) = Unit
     val supportsScan: Boolean get() = false
     suspend fun scan(): String? = null
     suspend fun capture(first: Camera): Capture?
@@ -36,6 +37,8 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
     var today by mutableStateOf<Updates?>(null)
         private set
     var profile by mutableStateOf<Profile?>(null)
+        private set
+    var inviteAccess by mutableStateOf<InviteAccess?>(null)
         private set
     var friends by mutableStateOf(emptyList<Relationship>())
         private set
@@ -149,7 +152,10 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         applyUpdates(client.refresh())
         when (tab) {
             Tab.Profile -> profile = client.profile(username)
-            Tab.Friends -> friends = client.friends()
+            Tab.Friends -> {
+                friends = client.friends()
+                inviteAccess = client.invitations()
+            }
             Tab.Memories -> if (!polling || memories.size <= 30) loadPage(null)
             else -> selected?.let { replies = client.replies(it.id) }
         }
@@ -172,6 +178,16 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         profile = input
         today = today?.copy(firstCamera = input.firstCamera)
         message = "Profile saved."
+    }
+
+    fun createInvitation(days: Int, uses: Int, grant: String) = launch {
+        client.createInvitation(days, uses, grant)
+        inviteAccess = client.invitations()
+    }
+
+    fun revokeInvitation(link: InviteLink) = launch {
+        client.revokeInvitation(link.id)
+        inviteAccess = client.invitations()
     }
 
     fun search() = launch {
@@ -302,6 +318,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         tab = Tab.Today
         memories = emptyList()
         profile = null
+        inviteAccess = null
         friends = emptyList()
         friendName = ""
         more = false

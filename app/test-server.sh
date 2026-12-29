@@ -35,7 +35,8 @@ done
 if [[ ${1:-} == --with-server-tests ]]; then
     (cd ../server && go test -count=1 -tags integration ./...)
 fi
-for name in alice bob screen; do "$work/byosreal" create-user "$name" <<< "$password"; done
+for name in alice bob screen inviter; do "$work/byosreal" create-user "$name" <<< "$password"; done
+docker exec "$db" psql -U postgres -c "UPDATE members SET invitation_right='extended' WHERE name='inviter'"
 "$work/byosreal" &
 pid=$!
 curl --retry 5 --retry-connrefused --fail --silent --cacert "$TLS_CERT" "$BYOS_TEST_SERVER/api/v1/server" >/dev/null

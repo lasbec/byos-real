@@ -121,6 +121,11 @@ class MainActivity : ComponentActivity(), Device {
         super.onDestroy()
     }
 
+    override fun shareInvitation(link: String) {
+        val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
+        startActivity(Intent.createChooser(share, "Share invitation"))
+    }
+
     override val supportsScan = true
 
     override suspend fun scan(): String? {
