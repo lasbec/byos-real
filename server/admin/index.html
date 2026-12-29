@@ -216,15 +216,30 @@
       </form>
     </section>
   </div>
+  <script src="/admin/emojis.js" defer></script>
   <section id="realmojis">
     <h2>RealMoji</h2>
     <p>Choose one emoji per slot. Existing reactions use the new emoji unless the member has a selfie.</p>
     <form method="post" class="stack">
       <div class="slots">
-        {{range .RealMojis}}<input name="emoji" aria-label="Slot emoji" value="{{.}}" required>{{end}}
+        {{range .RealMojis}}
+        <button type="button" class="emoji quiet" aria-haspopup="dialog">{{.}}</button>
+        <input type="hidden" name="emoji" value="{{.}}">
+        {{end}}
       </div>
       <div><button name="action" value="realmojis">Save emojis</button></div>
     </form>
+    <dialog id="emoji-picker" aria-labelledby="emoji-heading">
+      <h2 id="emoji-heading">Choose an emoji</h2>
+      <label>Search by name or emoji<input type="search" autofocus></label>
+      <p role="status"></p>
+      <div id="emoji-results"></div>
+      <form method="dialog" class="row">
+        <button type="button" class="quiet" id="previous">Previous</button>
+        <button type="button" class="quiet" id="next">Next</button>
+        <button>Cancel</button>
+      </form>
+    </dialog>
   </section>
   {{end}}
 </main>

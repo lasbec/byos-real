@@ -114,6 +114,19 @@ func (s *server) mountAdmin(mux *http.ServeMux) {
 	mux.HandleFunc("GET /admin/htmx.min.js", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFileFS(w, r, assets, "admin/htmx.min.js")
 	})
+	mux.HandleFunc("GET /admin/emojis.js", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, assets, "admin/emojis.js")
+	})
+	mux.HandleFunc("GET /admin/emojis", s.handle(func(w http.ResponseWriter, r *http.Request, _ string) error {
+		if !admin.authenticated(r) {
+			return status(401)
+		}
+		catalog := make(map[string]string)
+		for _, emoji := range gomoji.AllEmojis() {
+			catalog[emoji.Character] = emoji.UnicodeName
+		}
+		return respond(w, 200, catalog)
+	}, false))
 	mux.HandleFunc("GET /admin/photos/{id}/{camera}", s.handle(func(w http.ResponseWriter, r *http.Request, _ string) error {
 		if !admin.authenticated(r) {
 			if _, err := r.Cookie(adminCookie); err != nil {
