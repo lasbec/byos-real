@@ -90,6 +90,8 @@ class ScreenIntegrationTest {
             password.performScrollTo().performTextInput("short")
             ui.onNodeWithText("Register").assertIsNotEnabled()
             password.performTextReplacement("sixteen letters!")
+            ui.onNodeWithText("Register").assertIsNotEnabled()
+            ui.onNodeWithText("No").performScrollTo().performClick()
             ui.onNodeWithText("Register").performScrollTo().assertIsDisplayed().assertIsEnabled()
         } finally {
             client.close()

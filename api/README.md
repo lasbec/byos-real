@@ -14,6 +14,12 @@ for confirmation. Only `invite` requires and honors a code in the registration b
 uses one registration. A rejected code returns 403 with an `Invitation-Status` header. With `approval`, wait
 for the operator to accept the account before signing in. With `closed`, only operators can create accounts.
 
+Require an explicit yes or no for `shareLocality` when registering. Operator-created accounts start with it off.
+Return the setting in updates and the owner's profile. Send it on profile replacement. When enabled, a client
+may include a single locality name in a daily upload. Never send coordinates or a street address. Omit the
+field when permission or lookup fails. Ignore it if sharing is off when publishing. Changing this setting
+leaves earlier post names visible under the same access rules as their photos.
+
 In `invite` mode, members with `invitation` can create links with positive validity in 24-hour days and
 positive registration limits within the advertised caps. They must use grant `none`. Members with `extended`
 can exceed either cap, set either limit to zero for unlimited and grant any one invitation right. Refresh

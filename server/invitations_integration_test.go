@@ -31,7 +31,7 @@ func TestInvitationLimits(t *testing.T) {
 	}
 	api := s.routes()
 	register := func(user, code string) int {
-		body := fmt.Sprintf(`{"username":"%s","password":"test password","invitation":"%s"}`, user, code)
+		body := fmt.Sprintf(`{"username":"%s","password":"test password","invitation":"%s","shareLocality":false}`, user, code)
 		req := httptest.NewRequest("POST", "/api/v1/registrations", strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		res := httptest.NewRecorder()

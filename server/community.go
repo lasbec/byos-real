@@ -83,14 +83,14 @@ func (s *server) memories(w http.ResponseWriter, r *http.Request, member string)
 			return status(400)
 		}
 	}
-	rows, err := s.db.Query(r.Context(), `SELECT prompt,id::text,author,late,title,excuse,captured_at FROM posts
+	rows, err := s.db.Query(r.Context(), `SELECT prompt,id::text,author,late,title,excuse,captured_at,locality FROM posts
  WHERE author=$1 AND prompt<$2 ORDER BY prompt DESC LIMIT 30`, member, before)
 	if err != nil {
 		return err
 	}
 	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Memory, error) {
 		var m Memory
-		err := row.Scan(&m.Start, &m.Post.ID, &m.Post.Author, &m.Post.Late, &m.Post.Title, &m.Post.Excuse, &m.Post.CapturedAt)
+		err := row.Scan(&m.Start, &m.Post.ID, &m.Post.Author, &m.Post.Late, &m.Post.Title, &m.Post.Excuse, &m.Post.CapturedAt, &m.Post.Locality)
 		return m, err
 	})
 	if err != nil {
@@ -100,16 +100,17 @@ func (s *server) memories(w http.ResponseWriter, r *http.Request, member string)
 }
 
 type Profile struct {
-	DisplayName string `json:"displayName"`
-	Bio         string `json:"bio"`
-	FirstCamera string `json:"firstCamera"`
+	ShareLocality *bool  `json:"shareLocality,omitempty"`
+	DisplayName   string `json:"displayName"`
+	Bio           string `json:"bio"`
+	FirstCamera   string `json:"firstCamera"`
 }
 
 func (s *server) profile(w http.ResponseWriter, r *http.Request, member string) error {
 	var profile Profile
-	err := s.db.QueryRow(r.Context(), `SELECT display_name,bio,first_camera FROM members WHERE name=$1 AND NOT suspended
+	err := s.db.QueryRow(r.Context(), `SELECT display_name,bio,first_camera,CASE WHEN name=$2 THEN share_locality END FROM members WHERE name=$1 AND NOT suspended
  AND NOT pending AND (name=$2 OR name IN (SELECT friend FROM mutual_friends($2)))`,
-		r.PathValue("username"), member).Scan(&profile.DisplayName, &profile.Bio, &profile.FirstCamera)
+		r.PathValue("username"), member).Scan(&profile.DisplayName, &profile.Bio, &profile.FirstCamera, &profile.ShareLocality)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return status(404)
 	}
@@ -124,17 +125,19 @@ func (s *server) editProfile(w http.ResponseWriter, r *http.Request, member stri
 		return status(404)
 	}
 	var input struct {
+		ShareLocality    *bool
 		DisplayName, Bio *string
 		FirstCamera      string
 	}
 	if err := readJSON(w, r, 8192, &input); err != nil || input.DisplayName == nil || input.Bio == nil {
 		return status(400)
 	}
-	profile := Profile{*input.DisplayName, *input.Bio, input.FirstCamera}
+	profile := Profile{input.ShareLocality, *input.DisplayName, *input.Bio, input.FirstCamera}
 	if !profile.valid() {
 		return status(400)
 	}
-	_, err := s.db.Exec(r.Context(), "UPDATE members SET display_name=$1,bio=$2,first_camera=$3 WHERE name=$4", profile.DisplayName, profile.Bio, profile.FirstCamera, member)
+	_, err := s.db.Exec(r.Context(), "UPDATE members SET display_name=$1,bio=$2,first_camera=$3,share_locality=$4 WHERE name=$5",
+		profile.DisplayName, profile.Bio, profile.FirstCamera, profile.ShareLocality, member)
 	if err != nil {
 		return err
 	}
@@ -146,7 +149,7 @@ func (p *Profile) valid() bool {
 	if p.FirstCamera == "" {
 		p.FirstCamera = "front"
 	}
-	return (p.FirstCamera == "front" || p.FirstCamera == "rear") &&
+	return p.ShareLocality != nil && (p.FirstCamera == "front" || p.FirstCamera == "rear") &&
 		utf8.RuneCountInString(p.DisplayName) <= 60 && utf8.RuneCountInString(p.Bio) <= 300 &&
 		!strings.ContainsRune(p.DisplayName+p.Bio, 0)
 }

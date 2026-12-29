@@ -16,6 +16,7 @@ data class Capture(val front: ByteArray, val rear: ByteArray, val capturedAt: Lo
 }
 
 interface Device {
+    suspend fun locality(): String? = null
     fun shareInvitation(link: String) = Unit
     val supportsScan: Boolean get() = false
     suspend fun scan(): String? = null
@@ -176,7 +177,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
     fun updateProfile(input: Profile) = launch {
         client.editProfile(username, input)
         profile = input
-        today = today?.copy(firstCamera = input.firstCamera)
+        today = today?.copy(firstCamera = input.firstCamera, shareLocality = input.shareLocality == true)
         message = "Profile saved."
     }
 
@@ -227,7 +228,17 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
 
     fun publish() = launch {
         val pair = checkNotNull(draft)
-        client.publish(checkNotNull(today).current.start, pair.front, pair.rear, title, pair.capturedAt)
+        val snapshot = checkNotNull(today)
+        val name = if (snapshot.shareLocality) {
+            try {
+                device.locality()?.trim()?.takeIf { it.isNotEmpty() && it.characters() <= 64 && it.none(Char::isISOControl) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+        } else null
+        client.publish(snapshot.current.start, pair.front, pair.rear, title, pair.capturedAt, name)
         discard()
         refreshContent()
     }

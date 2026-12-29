@@ -107,7 +107,7 @@ func TestPrivateFeed(t *testing.T) {
 	}
 	register := func(name, code string, want int) {
 		t.Helper()
-		body := fmt.Sprintf(`{"username":"%s","password":"test password","invitation":"%s"}`, name, code)
+		body := fmt.Sprintf(`{"username":"%s","password":"test password","invitation":"%s","shareLocality":false}`, name, code)
 		call("", "POST", "registrations", "application/json", bytes.NewBufferString(body), want, nil)
 	}
 	exec("INSERT INTO invitations(code) VALUES ('only-once')")
@@ -123,14 +123,16 @@ func TestPrivateFeed(t *testing.T) {
 	login("dave")
 	exec("UPDATE settings SET registration='open'")
 	call("", "POST", "registrations", "application/json", bytes.NewBufferString(
-		`{"username":"erin","password":"test password","firstCamera":"rear","displayName":"Erin","bio":"Welcome"}`), 201, nil)
+		`{"username":"erin","password":"test password"}`), 400, nil)
+	call("", "POST", "registrations", "application/json", bytes.NewBufferString(
+		`{"username":"erin","password":"test password","shareLocality":true,"firstCamera":"rear","displayName":"Erin","bio":"Welcome"}`), 201, nil)
 	erin := login("erin")
 	var profile Profile
 	call(erin, "GET", "profiles/erin", "", nil, 200, &profile)
-	if profile != (Profile{"Erin", "Welcome", "rear"}) {
+	if profile.ShareLocality == nil || !*profile.ShareLocality || profile.DisplayName != "Erin" || profile.Bio != "Welcome" || profile.FirstCamera != "rear" {
 		t.Fatal(profile)
 	}
-	call(erin, "PUT", "profiles/erin", "application/json", bytes.NewBufferString(`{"displayName":"","bio":"","firstCamera":"other"}`), 400, nil)
+	call(erin, "PUT", "profiles/erin", "application/json", bytes.NewBufferString(`{"displayName":"","bio":"","firstCamera":"other","shareLocality":false}`), 400, nil)
 	alice, bob := login("alice"), login("bob")
 	feed := func(token string, count int) Updates {
 		t.Helper()

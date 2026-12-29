@@ -35,13 +35,14 @@ paths:
           application/json:
             schema:
               type: object
-              required: [username, password]
+              required: [username, password, shareLocality]
               properties:
                 username: {type: string, pattern: '^[a-zA-Z0-9_-]{1,40}$'}
                 password: {type: string, format: password, description: 12 to 72 UTF-8 bytes}
                 displayName: {type: string, maxLength: 60}
                 bio: {type: string, maxLength: 300}
                 firstCamera: {type: string, enum: [front, rear], default: front}
+                shareLocality: {type: boolean}
                 invitation: {type: string, description: Code required only in invite mode}
       responses:
         '201': {description: Account created. Sign in separately.}
@@ -178,7 +179,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [current, upcoming, unlocked, posts]
+                required: [current, upcoming, unlocked, posts, shareLocality]
                 properties:
                   current: {$ref: '#/components/schemas/Prompt'}
                   upcoming:
@@ -187,6 +188,7 @@ paths:
                   pendingExcuse: {type: string}
                   recentExcuses: {type: array, maxItems: 3, items: {type: string}}
                   unlocked: {type: boolean}
+                  shareLocality: {type: boolean}
                   firstCamera: {type: string, enum: [front, rear], default: front}
                   posts:
                     type: array
@@ -212,6 +214,7 @@ paths:
               required: [front, rear]
               properties:
                 title: {$ref: '#/components/schemas/Title'}
+                locality: {$ref: '#/components/schemas/Locality'}
                 capturedAt: {$ref: '#/components/schemas/CaptureTime'}
                 front: {type: string, format: binary}
                 rear: {type: string, format: binary}
@@ -537,6 +540,7 @@ components:
         displayName: {type: string, maxLength: 60}
         bio: {type: string, maxLength: 300}
         firstCamera: {type: string, enum: [front, rear], default: front}
+        shareLocality: {type: boolean, description: Required for edits. Returned to the owner only.}
     Reply:
       type: object
       required: [id, author, text]
@@ -551,6 +555,7 @@ components:
         start: {type: integer, format: int64}
         deadline: {type: integer, format: int64, description: Before the five-second grace period}
     Title: {type: string, maxLength: 64, description: One line of UTF-8 text}
+    Locality: {type: string, maxLength: 64, description: A single city or locality name}
     CaptureTime: {type: integer, format: int64, minimum: 0, maximum: 253402300799}
     Post:
       type: object
@@ -561,6 +566,7 @@ components:
         title: {$ref: '#/components/schemas/Title'}
         excuse: {type: string}
         late: {type: boolean}
+        locality: {$ref: '#/components/schemas/Locality'}
         capturedAt: {$ref: '#/components/schemas/CaptureTime'}
   responses:
     Invalid: {description: Invalid request or malformed JPEG}

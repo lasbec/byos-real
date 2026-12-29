@@ -92,10 +92,10 @@ func (s *server) publish(w http.ResponseWriter, r *http.Request, member string) 
 	if err != nil {
 		return status(400)
 	}
-	var title, captured string
-	metadata := map[string]*string{"title": &title, "capturedAt": &captured}
+	var title, captured, locality string
+	metadata := map[string]*string{"title": &title, "capturedAt": &captured, "locality": &locality}
 	return s.upload(w, r, metadata, []string{"front", "rear"}, func(tx pgx.Tx, id string, received time.Time) (any, error) {
-		if !validTitle(title) {
+		if !validTitle(title) || !validTitle(locality) {
 			return nil, status(400)
 		}
 		ctx := r.Context()
@@ -115,13 +115,22 @@ func (s *server) publish(w http.ResponseWriter, r *http.Request, member string) 
 			timestamp := int64(seconds)
 			post.CapturedAt = &timestamp
 		}
+		if name := strings.TrimSpace(locality); name != "" {
+			var allowed bool
+			if err := tx.QueryRow(ctx, "SELECT share_locality FROM members WHERE name=$1", member).Scan(&allowed); err != nil {
+				return nil, err
+			}
+			if allowed {
+				post.Locality = name
+			}
+		}
 		err = tx.QueryRow(ctx, `WITH selected AS (DELETE FROM pending_excuses WHERE member=$1 RETURNING prompt,excuse)
  SELECT coalesce((SELECT body FROM selected JOIN excuses ON id=excuse WHERE prompt=$2),'')`, member, start).Scan(&post.Excuse)
 		if err != nil {
 			return nil, err
 		}
-		tag, err := tx.Exec(ctx, `INSERT INTO posts(id,author,prompt,late,title,excuse,captured_at) VALUES ($1,$2,$3,$4,$5,$6,$7)
- ON CONFLICT(prompt,author) DO NOTHING`, id, member, start, post.Late, title, post.Excuse, post.CapturedAt)
+		tag, err := tx.Exec(ctx, `INSERT INTO posts(id,author,prompt,late,title,excuse,captured_at,locality) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+ ON CONFLICT(prompt,author) DO NOTHING`, id, member, start, post.Late, title, post.Excuse, post.CapturedAt, post.Locality)
 		if err != nil {
 			return nil, err
 		}

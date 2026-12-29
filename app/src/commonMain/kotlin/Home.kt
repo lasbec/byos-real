@@ -200,6 +200,7 @@ private fun PostItem(model: Community, post: Post, conversation: Boolean) {
             IconButton({ confirm = true }) { Icon(Icons.Rounded.DeleteOutline, "Delete post") }
         }
     }
+    if (post.locality.isNotEmpty()) Text(post.locality, style = MaterialTheme.typography.bodyMedium)
     PostDetails(model, post)
     PhotoPair(model, post.id, null)
     if (conversation) {
@@ -414,6 +415,16 @@ internal fun ProfileFields(profile: Profile, update: (Profile) -> Unit) {
         Modifier.fillMaxWidth(), label = { Text("Display name (optional)") }, singleLine = true)
     OutlinedTextField(profile.bio, { if (it.length <= 300) update(profile.copy(bio = it)) },
         Modifier.fillMaxWidth(), label = { Text("About me (optional)") }, minLines = 2)
+    Text("Share your city or locality on daily posts?")
+    Text("Only the name is shared. Turning this off affects future posts. Earlier names stay visible.",
+        style = MaterialTheme.typography.bodySmall)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (share in listOf(true, false)) {
+            FilterChip(selected = profile.shareLocality == share,
+                onClick = { update(profile.copy(shareLocality = share)) },
+                label = { Text(if (share) "Yes" else "No") })
+        }
+    }
     Text("Take the first photo with")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (camera in listOf("front", "rear")) {

@@ -21,9 +21,9 @@ class InvitationIntegrationTest {
                 val link = inviter.invitations().links.single()
                 val code = Invitation.parse("$server/join#${link.code}").code
                 ByosClient(engine).use { guest ->
-                    val profile = Profile("Alex", "Welcome", "rear")
+                    val profile = Profile("Alex", "Welcome", "rear", true)
                     assertEquals(RegistrationResult.CREATED, guest.register(server, "guest", password, code, profile))
-                    guest.signIn(server, "guest", password)
+                    assertTrue(guest.signIn(server, "guest", password).shareLocality)
                     assertEquals(profile, guest.profile("guest"))
                     assertEquals("invitation", guest.invitations().right)
                     assertEquals(404, assertFailsWith<ApiError> { guest.revokeInvitation(link.id) }.status)
@@ -35,7 +35,7 @@ class InvitationIntegrationTest {
                     inviter.revokeInvitation(link.id)
                     assertTrue(inviter.invitations().links.isEmpty())
                     assertEquals("revoked", assertFailsWith<ApiError> {
-                        guest.register(server, "later", password, code)
+                        guest.register(server, "later", password, code, profile)
                     }.invitationStatus)
                 }
             }

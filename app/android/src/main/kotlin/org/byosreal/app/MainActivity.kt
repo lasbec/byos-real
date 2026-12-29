@@ -52,6 +52,10 @@ class MainActivity : ComponentActivity(), Device {
         permission?.resume(allowed)
         permission = null
     }
+    private val requestLocation = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        permission?.resume(allowed)
+        permission = null
+    }
     private val requestNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         if (!allowed) explainPermission(R.string.notifications_disabled)
     }
@@ -169,6 +173,18 @@ class MainActivity : ComponentActivity(), Device {
         if (!cameraAllowed()) return null
         firstCamera = first
         return suspendCancellableCoroutine { camera = it }
+    }
+
+    override suspend fun locality(): String? {
+        val coarse = Manifest.permission.ACCESS_COARSE_LOCATION
+        if (checkSelfPermission(coarse) != PackageManager.PERMISSION_GRANTED) {
+            val granted = suspendCancellableCoroutine { result ->
+                permission = result
+                requestLocation.launch(coarse)
+            }
+            if (!granted) return null
+        }
+        return currentLocality()
     }
 
     override suspend fun capture(first: Camera) = takePhotos(first)

@@ -95,8 +95,8 @@ class ByosClientTest {
         ByosClient(engine).use { client ->
             val home = "https://home.test"
             assertFailsWith<IllegalArgumentException> { client.signIn(home, "a b", "password") }
-            assertFailsWith<IllegalArgumentException> { client.register(home, "alice", "á".repeat(37)) }
-            assertEquals(RegistrationResult.CREATED, client.register(home, "alice", "á".repeat(36)))
+            assertFailsWith<IllegalArgumentException> { client.register(home, "alice", "á".repeat(37), profile = Profile("", "", shareLocality = false)) }
+            assertEquals(RegistrationResult.CREATED, client.register(home, "alice", "á".repeat(36), profile = Profile("", "", shareLocality = true)))
         }
         engine.close()
     }

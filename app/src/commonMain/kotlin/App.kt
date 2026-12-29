@@ -188,8 +188,8 @@ private fun SignIn(model: Community, initialAddress: String) {
     var name by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var invitation by remember { mutableStateOf("") }
-    var profile by remember(address) { mutableStateOf(Profile("", "")) }
     var policy by remember { mutableStateOf<String?>(null) }
+    var profile by remember(address, policy) { mutableStateOf(Profile("", "")) }
     var info by remember { mutableStateOf("") }
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -287,7 +287,7 @@ private fun SignIn(model: Community, initialAddress: String) {
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 enabled = !model.busy && address.isNotBlank() && validName && validPassword &&
-                    (policy != "invite" || invitation.isNotBlank()),
+                    (policy == null || profile.shareLocality != null) && (policy != "invite" || invitation.isNotBlank()),
             ) { Text(if (policy == null) "Sign in" else "Register", fontWeight = FontWeight.Bold) }
         }
         TextButton(

@@ -34,7 +34,7 @@ data class Prompt(val start: Long, val deadline: Long)
 
 @Serializable
 data class Post(val id: String, val author: String, val late: Boolean, val title: String = "", val excuse: String = "",
-    val capturedAt: Long? = null)
+    val capturedAt: Long? = null, val locality: String = "")
 
 @Serializable
 data class Updates(
@@ -45,6 +45,7 @@ data class Updates(
     val firstCamera: String = "front",
     val recentExcuses: List<String> = emptyList(),
     val pendingExcuse: String = "",
+    val shareLocality: Boolean = false,
 )
 
 @Serializable
@@ -52,7 +53,7 @@ data class ServerInfo(val registration: String)
 
 @Serializable
 private data class Registration(val username: String, val password: String, val invitation: String,
-    val displayName: String, val bio: String, val firstCamera: String)
+    val displayName: String, val bio: String, val firstCamera: String, val shareLocality: Boolean)
 
 enum class RegistrationResult { CREATED, PENDING }
 
@@ -82,7 +83,8 @@ private data class Credentials(val username: String, val password: String)
 private data class Session(val token: String)
 
 @Serializable
-data class Profile(val displayName: String, val bio: String, val firstCamera: String = "front")
+data class Profile(val displayName: String, val bio: String, val firstCamera: String = "front",
+    val shareLocality: Boolean? = null)
 
 @Serializable
 data class Person(val username: String, val displayName: String)
@@ -165,13 +167,14 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
         username: String,
         password: String,
         invitation: String = "",
-        profile: Profile = Profile("", ""),
+        profile: Profile,
     ): RegistrationResult = lock.withLock {
         check(session == null)
         require(usernamePattern.matches(username))
         require(password.encodeToByteArray().size in 12..72)
         val body = json.encodeToString(Registration(
             username, password, invitation, profile.displayName, profile.bio, profile.firstCamera,
+            requireNotNull(profile.shareLocality),
         ))
         val response = send("registrations", HttpMethod.Post, body, origin(server) + "/api/v1")
         if (response.status.value == 202) RegistrationResult.PENDING else RegistrationResult.CREATED
@@ -207,11 +210,13 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
 
     suspend fun publish(
         prompt: Long, front: ByteArray, rear: ByteArray, title: String = "", capturedAt: Long? = null,
+        locality: String? = null,
     ): Post = lock.withLock {
         require(prompt == updates?.current?.start)
         val jpeg = Headers.build { append(HttpHeaders.ContentType, "image/jpeg") }
         val body = MultiPartFormDataContent(
             formData {
+                locality?.let { append("locality", it) }
                 capturedAt?.let { append("capturedAt", it.toString()) }
                 if (title.isNotEmpty()) append("title", title)
                 append("front", front, jpeg)

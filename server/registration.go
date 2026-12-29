@@ -61,9 +61,9 @@ func (s *server) register(w http.ResponseWriter, r *http.Request, _ string) erro
 		if err != nil {
 			return err
 		}
-		tag, err := tx.Exec(ctx, `INSERT INTO members(name,password_hash,pending,display_name,bio,first_camera,invitation_right)
- VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
-			input.Username, string(hash), response == 202, input.DisplayName, input.Bio, input.FirstCamera, right)
+		tag, err := tx.Exec(ctx, `INSERT INTO members(name,password_hash,pending,display_name,bio,first_camera,invitation_right,share_locality)
+ VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`,
+			input.Username, string(hash), response == 202, input.DisplayName, input.Bio, input.FirstCamera, right, input.ShareLocality)
 		if err != nil {
 			return err
 		}
