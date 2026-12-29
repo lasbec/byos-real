@@ -30,15 +30,17 @@ once. Keep its credentials for the lifetime of the database volume.
 
 ```sh
 (umask 077; set -C; echo "DB_PASSWORD=$(openssl rand -hex 32)" > .env)
-docker compose up -d --build
+docker compose up -d --build --wait
 docker compose exec -T server byosreal create-user alice < password-file
 ```
 
 Set optional settings in `.env`. The app listens behind your HTTPS proxy at `127.0.0.1:8080`.
 Use `LOCAL_PORT` to change the host port. Allow 11 MiB requests. Forward the complete path without caching.
 For automatic HTTPS, point a DNS name to this host, open ports 80 and 443, set `DOMAIN` to that name and
-use `docker compose -f compose.yaml -f compose.caddy.yaml up -d --build` instead.
-Use the same file flags for subsequent commands. Check startup with `docker compose logs server`.
+use `docker compose -f compose.yaml -f compose.caddy.yaml up -d --build --wait` instead.
+Use the same file flags for subsequent commands. Use `docker compose ps` to check health.
+The server health check reads the current registration policy from PostgreSQL. Inspect failures with
+`docker compose logs server`.
 
 Back up the `photos` and `database` volumes with the services stopped, plus the private `.env`.
 Restore both volumes from the same snapshot with the same PostgreSQL major version.
