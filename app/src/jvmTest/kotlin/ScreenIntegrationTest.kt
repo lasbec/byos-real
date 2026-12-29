@@ -49,7 +49,7 @@ class ScreenIntegrationTest {
         val engine = MockEngine { error("Scan should wait for confirmation") }
         val client = ByosClient(engine)
         try {
-            ui.setContent { ByosApp(client, scanner, foreground = false, darkTheme = false) }
+            ui.setContent { ByosApp(client, scanner, foreground = false, darkTheme = false, brand = previewBrand()) }
             val scan = ui.onNodeWithText("Scan server or invitation")
             scan.performScrollTo().performClick()
             waitFor("https://home.test")
@@ -77,7 +77,7 @@ class ScreenIntegrationTest {
         try {
             ui.setContent {
                 Box(Modifier.size(320.dp, 540.dp)) {
-                    ByosApp(client, camera, "https://home.test/join#code", foreground = false, darkTheme = true)
+                    ByosApp(client, camera, "https://home.test/join#code", foreground = false, darkTheme = true, brand = previewBrand())
                 }
             }
             ui.onNodeWithText("Review invitation").performScrollTo().performClick()

@@ -54,3 +54,7 @@ compose.desktop {
         mainClass = "byosreal.MainKt"
     }
 }
+
+tasks.named<Copy>("jvmProcessResources") {
+    from("brand", "../design/fonts")
+}

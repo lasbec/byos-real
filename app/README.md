@@ -2,6 +2,10 @@
 
 The Kotlin Multiplatform client runs its shared Compose UI and tests on the JVM. iOS is pending.
 Use JDK 17 and Gradle 8.14.3 in this directory.
+Run `../design/fonts.sh` with Bash 4+, curl, unzip and sha256sum to fetch the original Erode and Recia
+files from Fontshare after reviewing the license in the [brand guide](../design/DESIGN.md).
+Both builds embed these fonts when present and fall back to a system serif offline without them.
+The PNG logos in `brand/` are 192 dpi exports of the guide's SVGs with the light and dark colors applied.
 
 - Run the preview with `gradle run`. Enter a trusted HTTPS origin or invitation link. Set `BYOS_SERVER` to
   prefill the address. The preview uses JPEG file dialogs for both cameras in the selected order. It does
@@ -24,7 +28,7 @@ Open `android/` as a Gradle project. The Android build includes the same Kotlin 
 Gradle 8.14.3. Point `ANDROID_HOME` at the SDK. From `app/` run these commands.
 
 - Build a debug APK with `gradle -p android assembleDebug`. Install on a connected device with
-  `gradle -p android installDebug` and launch ByosReal. Android 8 or later and both cameras are required.
+  `gradle -p android installDebug` and launch Byos-Real. Android 8 or later and both cameras are required.
 - Run lint with `gradle -p android lintDebug`. Run shared tests with `gradle jvmTest`.
 - On a device, enter the server URL, scan the operator's QR code or share the invitation as plain text.
   Opening an HTTPS invitation in the browser also offers an Android link for the installed app.
@@ -51,7 +55,7 @@ After reviewing the SDK license, run `sdkmanager "platforms;android-36" "build-t
 Use a phone with USB debugging authorized. Check `adb devices`, then build, lint and install as above.
 Use a test community with HTTPS, a second member and photos intended for testing.
 
-1. Open a single-use invitation in the browser, then in ByosReal. Check the displayed origin before registering.
+1. Open a single-use invitation in the browser, then in Byos-Real. Check the displayed origin before registering.
    Also try scanning a QR code and pasting a server URL. Confirm a used invitation cannot register another member.
 2. Decline camera permission and return through settings. Check the rear and front photos in portrait and landscape,
    cancel a retake, then post. Confirm both members must post to see each other and be mutual friends by default.

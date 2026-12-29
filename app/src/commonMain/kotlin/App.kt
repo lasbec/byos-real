@@ -27,10 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-private val blue = Color(0xff284fdb)
 internal val corners = RoundedCornerShape(20.dp)
 
 @Composable
@@ -40,113 +38,106 @@ fun ByosApp(
     initialAddress: String = "",
     foreground: Boolean = true,
     darkTheme: Boolean = isSystemInDarkTheme(),
+    brand: Brand? = null,
     backHandler: @Composable (() -> Unit) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val model = remember(client, device) { Community(client, device, scope) }
-    val colors = if (darkTheme) {
-        darkColorScheme(
-            primary = Color(0xffb3c5ff),
-            onPrimary = Color(0xff0a276e),
-            primaryContainer = Color(0xff253c77),
-            onPrimaryContainer = Color(0xffe0e7ff),
-            background = Color(0xff111624),
-            surface = Color(0xff111624),
-            surfaceContainer = Color(0xff1a2235),
-            surfaceVariant = Color(0xff27324a),
-        )
-    } else {
-        lightColorScheme(
-            primary = blue,
-            primaryContainer = Color(0xffe2e9ff),
-            onPrimaryContainer = Color(0xff15327e),
-            background = Color(0xfffafbff),
-            surface = Color(0xfffafbff),
-            surfaceContainer = Color(0xffedf1fc),
-            surfaceVariant = Color(0xffe2e8f5),
-        )
+    val colors = brandColors(darkTheme)
+    CompositionLocalProvider(localBrand provides brand) {
+        MaterialTheme(colorScheme = colors, typography = brandTypography(brand)) {
+            AppContent(model, initialAddress, foreground, backHandler)
+        }
     }
-    MaterialTheme(colorScheme = colors) {
-        Scaffold(
-            bottomBar = {
-                if (model.today != null && model.selected == null && model.draft == null) {
-                    NavigationBar {
-                        Tab.entries.forEach { tab ->
-                            val icon = when (tab) {
-                                Tab.Today -> Icons.Rounded.PhotoCamera
-                                Tab.Friends -> Icons.Rounded.People
-                                Tab.Memories -> Icons.Rounded.Collections
-                                Tab.Profile -> Icons.Rounded.Person
-                            }
-                            NavigationBarItem(
-                                selected = model.tab == tab,
-                                onClick = { model.switchTo(tab) },
-                                enabled = !model.busy,
-                                icon = { Icon(icon, null) },
-                                label = { Text(tab.name) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    indicatorColor = colors.primary.copy(alpha = .14f),
-                                    selectedIconColor = colors.primary,
-                                ),
-                            )
+}
+
+@Composable
+private fun AppContent(
+    model: Community,
+    initialAddress: String,
+    foreground: Boolean,
+    backHandler: @Composable (() -> Unit) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Scaffold(
+        bottomBar = {
+            if (model.today != null && model.selected == null && model.draft == null) {
+                NavigationBar {
+                    Tab.entries.forEach { tab ->
+                        val icon = when (tab) {
+                            Tab.Today -> Icons.Rounded.PhotoCamera
+                            Tab.Friends -> Icons.Rounded.People
+                            Tab.Memories -> Icons.Rounded.Collections
+                            Tab.Profile -> Icons.Rounded.Person
                         }
+                        NavigationBarItem(
+                            selected = model.tab == tab,
+                            onClick = { model.switchTo(tab) },
+                            enabled = !model.busy,
+                            icon = { Icon(icon, null) },
+                            label = { Text(tab.name) },
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = colors.primary.copy(alpha = .14f),
+                                selectedIconColor = colors.primary,
+                            ),
+                        )
                     }
                 }
-            },
-        ) { padding ->
-            Column(
-                Modifier.padding(padding).fillMaxSize().imePadding(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                if (model.busy && !model.refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
-                else Spacer(Modifier.height(4.dp))
-                if (model.refreshFailed) {
-                    Surface(color = colors.secondaryContainer) {
-                        Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Refresh failed. Content may be out of date.",
-                                Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
-                            TextButton(model::refresh, enabled = !model.busy) { Text("Retry") }
-                        }
+            }
+        },
+    ) { padding ->
+        Column(
+            Modifier.padding(padding).fillMaxSize().imePadding(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (model.busy && !model.refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
+            else Spacer(Modifier.height(4.dp))
+            if (model.refreshFailed) {
+                Surface(color = colors.secondaryContainer) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Refresh failed. Content may be out of date.",
+                            Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
+                        TextButton(model::refresh, enabled = !model.busy) { Text("Retry") }
                     }
                 }
-                model.message?.let {
-                    Surface(color = colors.errorContainer) {
-                        Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(it, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
-                            IconButton({ model.message = null }) { Icon(Icons.Rounded.Close, "Dismiss") }
-                        }
+            }
+            model.message?.let {
+                Surface(color = colors.errorContainer) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(it, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
+                        IconButton({ model.message = null }) { Icon(Icons.Rounded.Close, "Dismiss") }
                     }
                 }
-                Box(Modifier.widthIn(max = 540.dp).fillMaxHeight()) {
-                    val today = model.today
-                    val saved = model.saved
-                    if (saved != null) {
-                        LaunchedEffect(saved) { model.resume() }
-                        Column(Modifier.align(Alignment.Center).verticalScroll(rememberScrollState()).padding(24.dp)) {
-                            Text(saved.username, style = MaterialTheme.typography.headlineSmall)
-                            Text(saved.address)
-                            if (!model.busy) {
-                                Button(model::resume) { Text("Reconnect") }
-                                TextButton(model::signOut) { Text("Forget session") }
-                            }
+            }
+            Box(Modifier.widthIn(max = 540.dp).fillMaxHeight()) {
+                val today = model.today
+                val saved = model.saved
+                if (saved != null) {
+                    LaunchedEffect(saved) { model.resume() }
+                    Column(Modifier.align(Alignment.Center).verticalScroll(rememberScrollState()).padding(24.dp)) {
+                        Text(saved.username, style = MaterialTheme.typography.headlineSmall)
+                        Text(saved.address)
+                        if (!model.busy) {
+                            Button(model::resume) { Text("Reconnect") }
+                            TextButton(model::signOut) { Text("Forget session") }
                         }
-                    } else if (today == null) {
-                        key(initialAddress) { SignIn(model, initialAddress) }
-                    } else {
-                        LaunchedEffect(foreground, model.server) {
-                            if (foreground) {
-                                model.refresh()
-                                while (true) {
-                                    delay(30_000)
-                                    model.poll()
-                                }
-                            }
-                        }
-                        if (model.selected != null || model.draft != null) {
-                            backHandler(model::back)
-                        }
-                        Home(model, today)
                     }
+                } else if (today == null) {
+                    key(initialAddress) { SignIn(model, initialAddress) }
+                } else {
+                    LaunchedEffect(foreground, model.server) {
+                        if (foreground) {
+                            model.refresh()
+                            while (true) {
+                                delay(30_000)
+                                model.poll()
+                            }
+                        }
+                    }
+                    if (model.selected != null || model.draft != null) {
+                        backHandler(model::back)
+                    }
+                    Home(model, today)
                 }
             }
         }
@@ -158,8 +149,8 @@ internal fun Landscape(modifier: Modifier) {
     Canvas(modifier.clip(corners)) {
         val w = size.width
         val h = size.height
-        drawRect(Brush.verticalGradient(listOf(Color(0xff537cf2), Color(0xffa4c9ff), Color(0xffffd6a5))))
-        drawCircle(Color(0xffffe8ad), h * .21f, Offset(w * .71f, h * .39f))
+        drawRect(Brush.verticalGradient(listOf(Color(0xff91c6a4), Color(0xfff4f5f0), Color(0xfff2d58a))))
+        drawCircle(Color(0xfff2d58a), h * .21f, Offset(w * .71f, h * .39f))
         val far = Path().apply {
             moveTo(0f, .58f * h)
             lineTo(.19f * w, .29f * h)
@@ -170,8 +161,8 @@ internal fun Landscape(modifier: Modifier) {
             lineTo(0f, h)
             close()
         }
-        drawPath(far, Color(0xff526bc4))
-        drawRect(Color(0xff92bdff), Offset(0f, h * .72f), Size(w, h * .28f))
+        drawPath(far, Color(0xff356b4b))
+        drawRect(Color(0xff91c6a4), Offset(0f, h * .72f), Size(w, h * .28f))
         val slope = Path().apply {
             moveTo(0f, h * .43f)
             lineTo(w * .62f, h)
@@ -182,11 +173,11 @@ internal fun Landscape(modifier: Modifier) {
             lineTo(w, h)
             close()
         }
-        drawPath(slope, Color(0xff17367e))
+        drawPath(slope, Color(0xff242a28))
         for (i in 0..3) {
             val x = (.60f + .022f * i) * w
             val y = (.76f + i * .05f) * h
-            drawLine(Color(0xffffedbd), Offset(x, y), Offset(x + w * (.12f - i * .025f), y), 2.dp.toPx())
+            drawLine(Color(0xfff2d58a), Offset(x, y), Offset(x + w * (.12f - i * .025f), y), 2.dp.toPx())
         }
     }
 }
@@ -204,13 +195,8 @@ private fun SignIn(model: Community, initialAddress: String) {
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.CameraAlt, null, Modifier.size(30.dp), tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(8.dp))
-            Text("ByosReal", fontSize = 23.sp, fontWeight = FontWeight.Black, letterSpacing = (-1).sp)
-        }
-        Landscape(Modifier.fillMaxWidth().aspectRatio(2.15f))
-        Text(if (policy == null) "Sign in" else "Create account", fontSize = 32.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.align(Alignment.CenterHorizontally)) { Logo() }
+        Text(if (policy == null) "Sign in" else "Create account", style = MaterialTheme.typography.headlineLarge)
         Text(info.ifEmpty { "Use the server your community shared with you." })
         OutlinedTextField(
             address,

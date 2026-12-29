@@ -1,10 +1,10 @@
 <resources>
-    <string name="app_name">ByosReal</string>
+    <string name="app_name">Byos-Real</string>
     <string name="reminders">Daily reminders</string>
     <string name="prompt">Time to share a moment</string>
     <string name="invalid_invitation">Invalid invitation. Check the link with your server administrator.</string>
     <string name="sign_out_first">Sign out to review this invitation.</string>
     <string name="open_settings">Open settings</string>
     <string name="camera_disabled">Allow camera access to take photos or scan a QR code. You can also paste an invitation link.</string>
-    <string name="notifications_disabled">Daily reminders are off. Allow notifications in settings to receive prompts while ByosReal is closed.</string>
+    <string name="notifications_disabled">Daily reminders are off. Allow notifications in settings to receive prompts while Byos-Real is closed.</string>
 </resources>

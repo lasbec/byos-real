@@ -93,10 +93,10 @@ internal fun Home(model: Community, today: Updates) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
                 }
             } else {
-                Spacer(Modifier.width(8.dp))
+                Logo(compact = true)
             }
             Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(model.server.removePrefix("https://"), style = MaterialTheme.typography.bodySmall,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -169,7 +169,7 @@ internal fun Home(model: Community, today: Updates) {
 private fun LockedFeed(model: Community, prompt: Prompt) {
     Landscape(Modifier.fillMaxWidth().aspectRatio(1.48f))
     Spacer(Modifier.height(20.dp))
-    Text("Your moment", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+    Text("Your moment", style = MaterialTheme.typography.headlineMedium)
     Text("Prompt at ${date(prompt.start)}", Modifier.padding(vertical = 6.dp),
         color = MaterialTheme.colorScheme.primary)
     PostingWindow(prompt)

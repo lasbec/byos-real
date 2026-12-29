@@ -3,6 +3,10 @@ package byosreal
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.platform.Font
+import javax.imageio.ImageIO
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -62,10 +66,18 @@ private class PreviewDevice(private val frame: Frame) : Device {
     override fun schedule(prompts: List<Prompt>) = Unit
 }
 
+internal fun previewBrand(): Brand {
+    fun family(name: String) = if (Brand::class.java.getResource("/$name") == null) FontFamily.Serif
+        else FontFamily(Font(name))
+    return Brand(family("Erode-Semibold.ttf"), family("Recia-Regular.ttf")) { name ->
+        ImageIO.read(requireNotNull(Brand::class.java.getResource("/$name"))).toComposeImageBitmap()
+    }
+}
+
 fun main() = application {
     Window(
         onCloseRequest = ::exitApplication,
-        title = "ByosReal",
+        title = "Byos-Real",
         state = rememberWindowState(width = 414.dp, height = 846.dp),
     ) {
         val engine = remember { OkHttp.create() }
@@ -77,6 +89,6 @@ fun main() = application {
                 engine.close()
             }
         }
-        ByosApp(client, device, System.getenv("BYOS_SERVER").orEmpty())
+        ByosApp(client, device, System.getenv("BYOS_SERVER").orEmpty(), brand = remember { previewBrand() })
     }
 }

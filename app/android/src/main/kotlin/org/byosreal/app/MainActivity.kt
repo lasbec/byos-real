@@ -19,6 +19,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import byosreal.Brand
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Font
 import byosreal.ByosApp
 import byosreal.ByosClient
 import byosreal.Camera
@@ -63,8 +66,13 @@ class MainActivity : ComponentActivity(), Device {
         client = ByosClient(engine, sessions)
         if (sessions.load() == null) reminders.replace(emptyList())
         receiveInvitation(intent)
+        fun family(name: String) = if (assets.list("")?.contains(name) == true) FontFamily(Font(name, assets))
+            else FontFamily.Serif
+        val brand = Brand(family("Erode-Semibold.ttf"), family("Recia-Regular.ttf")) { name ->
+            assets.open(name).use { BitmapFactory.decodeStream(it).asImageBitmap() }
+        }
         setContent {
-            ByosApp(client, this, address, foreground && camera == null) { back ->
+            ByosApp(client, this, address, foreground && camera == null, brand = brand) { back ->
                 BackHandler(enabled = camera == null, onBack = back)
             }
             camera?.let { continuation ->
