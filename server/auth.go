@@ -5,9 +5,12 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
+	"mime"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/crypto/bcrypt"
@@ -44,6 +47,18 @@ func (s *server) routes() http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		mux.ServeHTTP(w, r)
 	})
+}
+
+func readJSON(w http.ResponseWriter, r *http.Request, limit int64, dst any) error {
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/json" {
+		return status(400)
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
+	if err != nil || !utf8.Valid(data) || json.Unmarshal(data, dst) != nil {
+		return status(400)
+	}
+	return nil
 }
 
 func respond(w http.ResponseWriter, code int, v any) error {
@@ -95,12 +110,13 @@ func (s *server) authenticate(r *http.Request) (string, error) {
 
 func (s *server) signIn(w http.ResponseWriter, r *http.Request, _ string) error {
 	var credentials struct{ Username, Password string }
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&credentials); err != nil || credentials.Password == "" {
+	err := readJSON(w, r, 4096, &credentials)
+	if err != nil || !username.MatchString(credentials.Username) || credentials.Password == "" {
 		return status(400)
 	}
 	var hash string
 	ctx := r.Context()
-	err := s.db.QueryRow(ctx, "SELECT password_hash FROM members WHERE name=$1 AND NOT suspended AND NOT pending", credentials.Username).Scan(&hash)
+	err = s.db.QueryRow(ctx, "SELECT password_hash FROM members WHERE name=$1 AND NOT suspended AND NOT pending", credentials.Username).Scan(&hash)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return status(401)
 	}

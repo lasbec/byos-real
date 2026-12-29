@@ -87,6 +87,21 @@ class ByosClientTest {
     }
 
     @Test
+    fun rejectsInvalidUsernamesAndCountsPasswordBytesBeforeRegistration() = runTest {
+        val engine = MockEngine { request ->
+            assertEquals("registrations", request.url.segments.last())
+            respond("", HttpStatusCode.Created)
+        }
+        ByosClient(engine).use { client ->
+            val home = "https://home.test"
+            assertFailsWith<IllegalArgumentException> { client.signIn(home, "a b", "password") }
+            assertFailsWith<IllegalArgumentException> { client.register(home, "alice", "á".repeat(37)) }
+            assertEquals(RegistrationResult.CREATED, client.register(home, "alice", "á".repeat(36)))
+        }
+        engine.close()
+    }
+
+    @Test
     fun refusesInsecureOriginsAndRedirects() = runTest {
         val engine = MockEngine { request ->
             assertEquals("one.test", request.url.host)

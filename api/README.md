@@ -5,6 +5,9 @@
 Use one server at a time. Discard local credentials, photos and reminders on logout or HTTP 401.
 Suspending an account permanently invalidates its current sessions. Unsuspending requires a new sign-in.
 
+Send JSON bodies as one UTF-8 document with `Content-Type: application/json`. The maximum body sizes are 4 KiB
+for registration and sign-in, 8 KiB for a profile edit and 16 KiB for a comment. Malformed requests return 400.
+
 Check `server` before registration. Usernames are case-sensitive. Invitation links and QR codes encode
 `https://host[:port]/join#code`. The fragment holds the URL-safe invitation code. Show the origin to the user
 for confirmation and send the code only in the registration body. Successful registration consumes the code.

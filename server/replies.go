@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"errors"
 	"mime"
 	"net/http"
@@ -55,7 +54,7 @@ func (s *server) reply(w http.ResponseWriter, r *http.Request, member string) er
 		})
 	case "application/json":
 		var input struct{ Text string }
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384)).Decode(&input); err != nil {
+		if err := readJSON(w, r, 16384, &input); err != nil {
 			return status(400)
 		}
 		text := strings.TrimSpace(input.Text)

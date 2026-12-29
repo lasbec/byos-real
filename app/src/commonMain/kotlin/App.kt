@@ -238,8 +238,14 @@ private fun SignIn(model: Community, initialAddress: String) {
         if (policy == "closed") {
             Text("Ask your server administrator to create your account.")
         } else {
+            val validName = usernamePattern.matches(name)
+            val validPassword = if (policy == null) password.isNotEmpty() else password.encodeToByteArray().size in 12..72
             OutlinedTextField(name, { name = it.trim() }, Modifier.fillMaxWidth(),
-                label = { Text("Username") }, singleLine = true, enabled = !model.busy)
+                label = { Text("Username") }, singleLine = true, enabled = !model.busy,
+                isError = name.isNotEmpty() && !validName)
+            if (name.isNotEmpty() && !validName) {
+                Text("Use up to 40 letters (A–Z), digits, underscores or hyphens.", color = MaterialTheme.colorScheme.error)
+            }
             OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(),
                 label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(),
                 singleLine = true, enabled = !model.busy)
@@ -247,7 +253,10 @@ private fun SignIn(model: Community, initialAddress: String) {
                 OutlinedTextField(invitation, { invitation = it.trim() }, Modifier.fillMaxWidth(),
                     label = { Text("Invitation code") }, singleLine = true)
             }
-            if (policy != null) Text("Use 12 to 72 bytes for your password.", style = MaterialTheme.typography.bodySmall)
+            if (policy != null) {
+                Text("Password length is ${password.encodeToByteArray().size} bytes. Use 12 to 72 bytes.",
+                    style = MaterialTheme.typography.bodySmall)
+            }
             Button(
                 onClick = {
                     if (policy == null) {
@@ -263,7 +272,8 @@ private fun SignIn(model: Community, initialAddress: String) {
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-                enabled = !model.busy && address.isNotBlank() && name.isNotEmpty() && password.isNotEmpty(),
+                enabled = !model.busy && address.isNotBlank() && validName && validPassword &&
+                    (policy != "invite" || invitation.isNotBlank()),
             ) { Text(if (policy == null) "Sign in" else "Register", fontWeight = FontWeight.Bold) }
         }
         TextButton(

@@ -1,8 +1,8 @@
 package main
 
 import (
-	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/crypto/bcrypt"
@@ -18,8 +18,9 @@ func (s *server) info(w http.ResponseWriter, r *http.Request, _ string) error {
 
 func (s *server) register(w http.ResponseWriter, r *http.Request, _ string) error {
 	var input struct{ Username, Password, Invitation string }
-	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&input)
-	if err != nil || !username.MatchString(input.Username) || len(input.Password) < 12 || len(input.Password) > 72 {
+	err := readJSON(w, r, 4096, &input)
+	if err != nil || !username.MatchString(input.Username) ||
+		len(input.Password) < 12 || len(input.Password) > 72 || strings.ContainsRune(input.Invitation, 0) {
 		return status(400)
 	}
 	ctx := r.Context()

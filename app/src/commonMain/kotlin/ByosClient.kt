@@ -26,6 +26,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+internal val usernamePattern = Regex("[a-zA-Z0-9_-]{1,40}")
+
 @Serializable
 data class Prompt(val start: Long, val deadline: Long)
 
@@ -144,6 +146,8 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
         invitation: String = "",
     ): RegistrationResult = lock.withLock {
         check(session == null)
+        require(usernamePattern.matches(username))
+        require(password.encodeToByteArray().size in 12..72)
         val body = json.encodeToString(Registration(username, password, invitation))
         val response = send("registrations", HttpMethod.Post, body, origin(server) + "/api/v1")
         if (response.status.value == 202) RegistrationResult.PENDING else RegistrationResult.CREATED
@@ -151,6 +155,7 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
 
     suspend fun signIn(server: String, username: String, password: String): Updates = lock.withLock {
         check(session == null) { "Sign out before switching servers" }
+        require(usernamePattern.matches(username))
         base = origin(server) + "/api/v1"
         try {
             val response = send("session", HttpMethod.Post, json.encodeToString(Credentials(username, password)))
@@ -190,12 +195,12 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
     }
 
     suspend fun profile(name: String): Profile = lock.withLock {
-        require(Regex("[a-zA-Z0-9_-]{1,40}").matches(name))
+        require(usernamePattern.matches(name))
         json.decodeFromString<Profile>(send("profiles/$name").bodyAsText())
     }
 
     suspend fun editProfile(name: String, profile: Profile): Unit = lock.withLock {
-        require(Regex("[a-zA-Z0-9_-]{1,40}").matches(name))
+        require(usernamePattern.matches(name))
         send("profiles/$name", HttpMethod.Put, json.encodeToString(profile))
     }
 
@@ -204,7 +209,7 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
     }
 
     suspend fun setFriend(username: String, approve: Boolean) = lock.withLock {
-        require(Regex("[a-zA-Z0-9_-]{1,40}").matches(username))
+        require(usernamePattern.matches(username))
         send("friends/$username", if (approve) HttpMethod.Put else HttpMethod.Delete)
         updates = null
     }

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"errors"
 	"math"
 	"net/http"
@@ -124,7 +123,7 @@ func (s *server) editProfile(w http.ResponseWriter, r *http.Request, member stri
 		return status(404)
 	}
 	var input struct{ DisplayName, Bio *string }
-	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&input)
+	err := readJSON(w, r, 8192, &input)
 	if err != nil || input.DisplayName == nil || input.Bio == nil ||
 		utf8.RuneCountInString(*input.DisplayName) > 60 || utf8.RuneCountInString(*input.Bio) > 300 ||
 		strings.ContainsRune(*input.DisplayName+*input.Bio, 0) {
