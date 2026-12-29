@@ -1,7 +1,19 @@
-# API Specification
+# ByosReal API
 
-This directory will contain the public contract for the ByosReal app and compatible servers. The contract is where
-client and server developers should find the information they need to implement either side independently.
+[OpenAPI](openapi.yaml) defines the first authenticated photo flows. Use the configured HTTPS origin at
+`/api/v1/`. Never forward credentials across redirects. All responses are private and must not be cached.
+Use one server at a time. Discard local credentials, photos and reminders on logout or HTTP 401.
+Suspending an account permanently invalidates its current sessions. Unsuspending requires a new sign-in.
 
-Document connection setup, authentication, requests and responses, media handling, and error behavior here as those
-decisions are made. The contract may change without backward compatibility while ByosReal is unpublished.
+Fetch `updates` at sign-in, on launch and on every refresh, even while the feed is locked. Replace the local
+schedule with the returned snapshot. All times are Unix seconds in UTC. The latest started prompt stays active
+until the next starts. Upload for the displayed prompt only. The server marks a post late if it receives the
+complete request after the prompt deadline plus five seconds. The phone clock and camera timestamps do not count.
+
+Each account may have one post for the active prompt. Deleting it locks the feed again. A locked feed has no
+posts. Once unlocked, it includes your post and posts by eligible members for that prompt. In friends-only
+mode both sides must have confirmed the friendship. A photo URL grants no rights. Every download checks these
+same rules, with the sole exception that authors can retrieve their own retained photos from earlier prompts.
+Unavailable posts and unauthorized access both return 404. Deletion covers both photos.
+
+Validate from this directory with `npx --yes @redocly/cli@2 lint --extends=minimal openapi.yaml`.

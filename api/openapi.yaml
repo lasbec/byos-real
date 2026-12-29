@@ -1,0 +1,162 @@
+openapi: 3.0.3
+info:
+  title: ByosReal
+  version: 1.0.0
+  description: Private daily photos. All responses carry Cache-Control no-store.
+servers:
+  - url: /api/v1
+security:
+  - session: []
+paths:
+  /session:
+    post:
+      operationId: signIn
+      summary: Start a session for a local account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string}
+                password: {type: string, format: password}
+      responses:
+        '200':
+          description: Bearer token
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token]
+                properties:
+                  token: {type: string}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        default: {$ref: '#/components/responses/Failure'}
+    delete:
+      operationId: signOut
+      summary: Revoke this session
+      responses:
+        '204': {description: Signed out}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        default: {$ref: '#/components/responses/Failure'}
+  /updates:
+    get:
+      operationId: updates
+      summary: Get the active prompt, 30 upcoming days and accessible posts
+      responses:
+        '200':
+          description: Replace the schedule and feed together
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [current, upcoming, unlocked, posts]
+                properties:
+                  current: {$ref: '#/components/schemas/Prompt'}
+                  upcoming:
+                    type: array
+                    items: {$ref: '#/components/schemas/Prompt'}
+                  unlocked: {type: boolean}
+                  posts:
+                    type: array
+                    items: {$ref: '#/components/schemas/Post'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        default: {$ref: '#/components/responses/Failure'}
+  /posts/{prompt}:
+    post:
+      operationId: publish
+      summary: Upload both cameras for the active prompt
+      parameters:
+        - name: prompt
+          in: path
+          required: true
+          schema: {type: integer, format: int64, description: Prompt start time}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [front, rear]
+              properties:
+                front: {type: string, format: binary}
+                rear: {type: string, format: binary}
+            encoding:
+              front: {contentType: image/jpeg}
+              rear: {contentType: image/jpeg}
+      responses:
+        '201':
+          description: Published
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Post'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {description: Prompt changed or already posted. Refresh updates.}
+        '413': {description: Exceeds 5 MiB or 8 megapixels per JPEG or 11 MiB per request}
+        default: {$ref: '#/components/responses/Failure'}
+  /photos/{id}/{camera}:
+    get:
+      operationId: download
+      summary: Read a photo subject to current permissions
+      parameters:
+        - {$ref: '#/components/parameters/PostId'}
+        - name: camera
+          in: path
+          required: true
+          schema: {type: string, enum: [front, rear]}
+      responses:
+        '200':
+          description: Photo without original metadata
+          content:
+            image/jpeg:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        default: {$ref: '#/components/responses/Failure'}
+  /photos/{id}:
+    delete:
+      operationId: deletePost
+      summary: Delete your own post and both photos
+      parameters:
+        - {$ref: '#/components/parameters/PostId'}
+      responses:
+        '204': {description: Deleted}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        default: {$ref: '#/components/responses/Failure'}
+components:
+  securitySchemes:
+    session:
+      type: http
+      scheme: bearer
+  parameters:
+    PostId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+  schemas:
+    Prompt:
+      type: object
+      required: [start, deadline]
+      properties:
+        start: {type: integer, format: int64}
+        deadline: {type: integer, format: int64, description: Before the five-second grace period}
+    Post:
+      type: object
+      required: [id, author, late]
+      properties:
+        id: {type: string, format: uuid}
+        author: {type: string}
+        late: {type: boolean}
+  responses:
+    Invalid: {description: Invalid request or malformed JPEG}
+    Unauthorized: {description: Missing or rejected credentials}
+    Hidden: {description: Missing or inaccessible}
+    Failure: {description: Server error}
