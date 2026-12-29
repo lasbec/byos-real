@@ -64,10 +64,11 @@ CREATE TABLE IF NOT EXISTS pending_deletions (
     due_at timestamptz NOT NULL DEFAULT now() + interval '1 minute'
 );
 
-CREATE OR REPLACE FUNCTION are_friends(viewer text, other_member text)
-RETURNS boolean LANGUAGE sql STABLE AS $$
-    SELECT EXISTS (SELECT FROM approvals WHERE member = viewer AND friend = other_member) AND
-           EXISTS (SELECT FROM approvals WHERE member = other_member AND friend = viewer)
+CREATE OR REPLACE FUNCTION mutual_friends(viewer text)
+RETURNS TABLE(friend text) LANGUAGE sql STABLE AS $$
+    SELECT sent.friend FROM approvals sent
+    JOIN approvals received ON received.member=sent.friend AND received.friend=sent.member
+    WHERE sent.member=viewer
 $$;
 
 CREATE OR REPLACE FUNCTION visible_posts(viewer text, active bigint)
@@ -77,7 +78,7 @@ RETURNS SETOF posts LANGUAGE sql STABLE AS $$
         p.author = viewer OR (
             p.prompt = active AND
             EXISTS (SELECT FROM posts WHERE author = viewer AND prompt = active) AND
-            (NOT (SELECT friends_only FROM settings) OR are_friends(viewer,p.author))
+            (NOT (SELECT friends_only FROM settings) OR p.author IN (SELECT friend FROM mutual_friends(viewer)))
         )
     )
 $$;

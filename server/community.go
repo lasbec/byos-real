@@ -108,7 +108,8 @@ type Profile struct {
 func (s *server) profile(w http.ResponseWriter, r *http.Request, member string) error {
 	var profile Profile
 	err := s.db.QueryRow(r.Context(), `SELECT display_name,bio FROM members WHERE name=$1 AND NOT suspended
- AND NOT pending AND (name=$2 OR are_friends($2,name))`, r.PathValue("username"), member).Scan(&profile.DisplayName, &profile.Bio)
+ AND NOT pending AND (name=$2 OR name IN (SELECT friend FROM mutual_friends($2)))`,
+		r.PathValue("username"), member).Scan(&profile.DisplayName, &profile.Bio)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return status(404)
 	}
