@@ -53,6 +53,7 @@
                 {{else}}<button class="quiet" name="action" value="suspend"
                   hx-confirm="Suspend {{.Name}} and revoke all sessions?">Suspend</button>{{end}}
               </form>
+              {{template "member-right" .}}
             </td>
           </tr>
           {{end}}
@@ -176,6 +177,7 @@
   <p role="alert">Photo storage is running low. Free up space or expand the volume before uploads fail.</p>
   {{end}}
   <div>
+    {{template "invite-caps" .InviteCaps}}
     <section id="settings">
       <h2>Server settings</h2>
       <form method="post" class="columns">

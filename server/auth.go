@@ -24,6 +24,9 @@ func (s status) Error() string { return http.StatusText(int(s)) }
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
 	s.mountAdmin(mux)
+	mux.HandleFunc("GET /api/v1/invitations", s.handle(s.inviteAccess, true))
+	mux.HandleFunc("POST /api/v1/invitations", s.handle(s.createInvite, true))
+	mux.HandleFunc("DELETE /api/v1/invitations/{invitation}", s.handle(s.revokeInvite, true))
 	mux.HandleFunc("GET /api/v1/profiles/{username}", s.handle(s.profile, true))
 	mux.HandleFunc("PUT /api/v1/profiles/{username}", s.handle(s.editProfile, true))
 	mux.HandleFunc("GET /api/v1/photos/{id}/replies", s.handle(s.replies, true))

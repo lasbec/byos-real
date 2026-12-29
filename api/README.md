@@ -14,6 +14,12 @@ for confirmation. Only `invite` requires and honors a code in the registration b
 uses one registration. A rejected code returns 403 with an `Invitation-Status` header. With `approval`, wait
 for the operator to accept the account before signing in. With `closed`, only operators can create accounts.
 
+In `invite` mode, members with `invitation` can create links with positive validity in 24-hour days and
+positive registration limits within the advertised caps. They must use grant `none`. Members with `extended`
+can exceed either cap, set either limit to zero for unlimited and grant any one invitation right. Refresh
+`invitations` after creating or revoking. Share only the HTTPS link. The grant applies only to new accounts.
+Losing rights revokes links the creator can no longer issue. Existing accounts keep their grants.
+
 A client holding the current `updates` snapshot in memory may send its ETag in `If-None-Match` on the next
 refresh in that session. The server checks authorization and visibility on every request. A 304 confirms the
 entire snapshot still applies, including the schedule. A 200 replaces both snapshot and validator. Never persist

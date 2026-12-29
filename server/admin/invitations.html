@@ -8,11 +8,13 @@
       <label>Registrations<input name="maxUses" type="number" min="0" max="2147483647" value="1" required></label>
     </div>
     <small>Enter zero for either limit to make it unlimited.</small>
+    <label>Grant each new account {{template "grant" "none"}}</label>
     <button name="action" value="invite">New invitation</button>
   </form>
   {{else}}<p>Links work only when registration is set to Invitation only.</p>{{end}}
   {{range .Invitations.Items}}
   <article>
+    <small>Created by {{if .Creator}}@{{.Creator}}{{else}}Administrator{{end}} · Grant · {{.Grant}}</small>
     <strong>{{.Status}}</strong> · {{.Uses}} registered · {{.Remaining}} remaining
     <small>Expires · {{.Expiry}}</small>
     {{if eq .Status "active"}}
@@ -29,5 +31,31 @@
   </article>
   {{else}}<p>No invitations yet.</p>{{end}}
   {{template "pages" .Invitations}}
+</section>
+{{end}}
+{{define "grant"}}
+<select name="grant">
+  <option value="none" {{if eq . "none"}}selected{{end}}>No right</option>
+  <option value="invitation" {{if eq . "invitation"}}selected{{end}}>Invitation</option>
+  <option value="extended" {{if eq . "extended"}}selected{{end}}>Extended invitation</option>
+</select>
+{{end}}
+{{define "member-right"}}
+<form method="post" class="buttons">
+  <input type="hidden" name="name" value="{{.Name}}">
+  <label>Invitation right {{template "grant" .InvitationRight}}</label>
+  <button class="quiet" name="action" value="member-right">Save</button>
+</form>
+{{end}}
+{{define "invite-caps"}}
+<section>
+  <h2>Invitation limits</h2>
+  <p>These limits apply to new links from members with the Invitation right.</p>
+  <form method="post" class="buttons">
+    <label>Maximum days<input name="days" type="number" min="1" max="36500" value="{{.Days}}" required></label>
+    <label>Registrations per link<input name="maxUses" type="number" min="1" max="2147483647"
+      value="{{.MaxUses}}" required></label>
+    <button name="action" value="invite-caps">Save limits</button>
+  </form>
 </section>
 {{end}}

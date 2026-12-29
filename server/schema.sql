@@ -2,6 +2,8 @@ CREATE TABLE IF NOT EXISTS settings (
     singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
     registration text NOT NULL DEFAULT 'invite' CHECK (registration IN ('invite','open','approval','closed')),
     realmojis text[] NOT NULL DEFAULT ARRAY['🙃','😏','🤩','😬','🤭'] CHECK (cardinality(realmojis)=5),
+    invite_days integer NOT NULL DEFAULT 7 CHECK (invite_days BETWEEN 1 AND 36500),
+    invite_uses integer NOT NULL DEFAULT 1 CHECK (invite_uses >= 1),
     friends_only boolean NOT NULL,
     retention_days integer NOT NULL DEFAULT 0 CHECK (retention_days >= 0),
     timezone text NOT NULL,
@@ -13,6 +15,7 @@ CREATE TABLE IF NOT EXISTS settings (
 CREATE TABLE IF NOT EXISTS members (
     name text PRIMARY KEY,
     password_hash text NOT NULL,
+    invitation_right text NOT NULL DEFAULT 'none' CHECK (invitation_right IN ('none','invitation','extended')),
     display_name text NOT NULL DEFAULT '' CHECK (length(display_name)<=60),
     first_camera text NOT NULL DEFAULT 'front' CHECK (first_camera IN ('front','rear')),
     bio text NOT NULL DEFAULT '' CHECK (length(bio)<=300),
@@ -22,6 +25,9 @@ CREATE TABLE IF NOT EXISTS members (
 
 CREATE TABLE IF NOT EXISTS invitations (
     code text PRIMARY KEY,
+    id uuid NOT NULL UNIQUE DEFAULT gen_random_uuid(),
+    creator text REFERENCES members,
+    grant_right text NOT NULL DEFAULT 'none' CHECK (grant_right IN ('none','invitation','extended')),
     created timestamptz NOT NULL DEFAULT now(),
     expires timestamptz DEFAULT now() + interval '168 hours',
     revoked boolean NOT NULL DEFAULT false,
@@ -36,6 +42,23 @@ CREATE OR REPLACE VIEW invitation_details AS
              WHEN max_uses > 0 AND uses >= max_uses THEN 'exhausted'
              ELSE 'active' END AS status
     FROM invitations;
+
+CREATE INDEX IF NOT EXISTS invitation_creator ON invitations (creator);
+
+CREATE OR REPLACE FUNCTION revoke_invitations() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    UPDATE invitations SET revoked=true FROM settings
+    WHERE creator=NEW.name AND NOT revoked AND (
+        NEW.suspended OR NEW.invitation_right='none' OR
+        (NEW.invitation_right='invitation' AND OLD.invitation_right='extended' AND
+         (grant_right<>'none' OR max_uses=0 OR max_uses>invite_uses OR
+          expires IS NULL OR expires>created+invite_days*interval '24 hours'))
+    );
+    RETURN NEW;
+END $$;
+
+CREATE OR REPLACE TRIGGER invitation_access AFTER UPDATE OF suspended,invitation_right ON members
+    FOR EACH ROW EXECUTE FUNCTION revoke_invitations();
 
 CREATE TABLE IF NOT EXISTS sessions (
     digest bytea PRIMARY KEY,

@@ -70,3 +70,50 @@ func TestInvitationLimits(t *testing.T) {
 		}
 	}
 }
+
+func TestInvitationRights(t *testing.T) {
+	s := &server{db: testDatabase(t), media: t.TempDir(), now: time.Now}
+	ctx := t.Context()
+	if err := s.initializeSettings(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(ctx, "INSERT INTO members(name,password_hash,invitation_right) VALUES ('alice','unused','extended')"); err != nil {
+		t.Fatal(err)
+	}
+	create := func(days, uses int, grant string, want error) {
+		t.Helper()
+		if err := s.issueInvite(ctx, "alice", inviteOptions{Days: days, MaxUses: uses, Grant: grant}); err != want {
+			t.Fatalf("got %v want %v", err, want)
+		}
+	}
+	create(7, 1, "none", nil)
+	create(7, 1, "invitation", nil)
+	create(0, 1, "none", nil)
+	create(7, 0, "none", nil)
+	create(8, 1, "none", nil)
+	create(1, 2, "none", nil)
+	count := func(want int) {
+		t.Helper()
+		var got int
+		if err := s.db.QueryRow(ctx, "SELECT count(*) FROM invitations WHERE NOT revoked").Scan(&got); err != nil || got != want {
+			t.Fatalf("got %d want %d: %v", got, want, err)
+		}
+	}
+	count(6)
+	visit := adminBrowser(t, s)
+	set := func(right string) {
+		visit("/admin?view=members", url.Values{"action": {"member-right"}, "name": {"alice"}, "grant": {right}}, 303)
+	}
+	set("invitation")
+	count(1)
+	create(0, 1, "none", status(403))
+	create(7, 1, "extended", status(403))
+	create(7, 2, "none", status(403))
+	create(8, 1, "none", status(403))
+	visit("/admin", url.Values{"action": {"invite-caps"}, "days": {"8"}, "maxUses": {"2"}}, 303)
+	create(8, 2, "none", nil)
+	count(2)
+	set("none")
+	count(0)
+	create(1, 1, "none", status(403))
+}

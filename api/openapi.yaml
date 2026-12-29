@@ -55,6 +55,72 @@ paths:
               schema: {type: string, enum: [invalid, expired, exhausted, revoked]}
         '409': {description: Username unavailable}
         default: {$ref: '#/components/responses/Failure'}
+  /invitations:
+    get:
+      operationId: invitations
+      summary: Get your invitation right, basic limits and active links
+      responses:
+        '200':
+          description: The list is empty without invitation rights. Enabled means invitation-only registration.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, right, maxDays, maxUses, links]
+                properties:
+                  enabled: {type: boolean}
+                  right: {$ref: '#/components/schemas/InvitationRight'}
+                  maxDays: {type: integer, minimum: 1, maximum: 36500}
+                  maxUses: {type: integer, minimum: 1, maximum: 2147483647}
+                  links:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, code, grant, expires, uses, maxUses, status]
+                      properties:
+                        id: {type: string, format: uuid}
+                        code: {type: string, pattern: '^[A-Za-z0-9_-]{1,128}$'}
+                        grant: {$ref: '#/components/schemas/InvitationRight'}
+                        expires: {type: integer, format: int64, description: Unix seconds or zero for no expiry}
+                        uses: {type: integer, format: int64, minimum: 0}
+                        maxUses: {type: integer, minimum: 0, description: Zero means unlimited}
+                        status: {type: string, enum: [active]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        default: {$ref: '#/components/responses/Failure'}
+    post:
+      operationId: createInvitation
+      summary: Create a link in invitation-only mode
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [days, maxUses, grant]
+              properties:
+                days: {type: integer, minimum: 0, maximum: 36500}
+                maxUses: {type: integer, minimum: 0, maximum: 2147483647}
+                grant: {$ref: '#/components/schemas/InvitationRight'}
+      responses:
+        '201': {description: Created. Refresh invitations for the link.}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Registration mode or invitation right does not permit this link}
+        default: {$ref: '#/components/responses/Failure'}
+  /invitations/{invitation}:
+    delete:
+      operationId: revokeInvitation
+      summary: Revoke a link you created
+      parameters:
+        - name: invitation
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '204': {description: Revoked}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {description: Link unavailable}
+        default: {$ref: '#/components/responses/Failure'}
   /session:
     post:
       operationId: signIn
@@ -417,6 +483,9 @@ components:
       required: true
       schema: {type: string, format: uuid}
   schemas:
+    InvitationRight:
+      type: string
+      enum: [none, invitation, extended]
     Profile:
       type: object
       required: [displayName, bio]

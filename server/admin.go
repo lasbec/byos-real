@@ -196,9 +196,10 @@ func (s *server) mountAdmin(mux *http.ServeMux) {
 }
 
 type adminMember struct {
-	Name      string
-	Suspended bool
-	Count     int
+	InvitationRight string
+	Name            string
+	Suspended       bool
+	Count           int
 }
 type communitySettings struct {
 	Registration                  string
@@ -215,6 +216,7 @@ type moderatedReply struct {
 	ID, Author, Recipient, Text, Sent, Emoji, Selfie string
 }
 type adminPage struct {
+	InviteCaps  inviteOptions
 	SignedIn    bool
 	View        string
 	RealMojis   []string
@@ -250,7 +252,7 @@ func (s *server) renderAdmin(w http.ResponseWriter, r *http.Request) error {
 	switch page.View {
 	case "members":
 		page.Members, err = adminRows[adminMember](ctx, s.db, filters, "members", `
- SELECT name,suspended,count(p.id) FROM members LEFT JOIN posts p ON p.author=name
+ SELECT invitation_right,name,suspended,count(p.id) FROM members LEFT JOIN posts p ON p.author=name
  WHERE NOT pending AND strpos(lower(name), lower($1))>0 GROUP BY name ORDER BY name LIMIT $2 OFFSET $3`)
 		if err != nil {
 			return err
@@ -289,6 +291,10 @@ func (s *server) renderAdmin(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 	default:
+		err = s.db.QueryRow(ctx, "SELECT invite_days,invite_uses FROM settings").Scan(&page.InviteCaps.Days, &page.InviteCaps.MaxUses)
+		if err != nil {
+			return err
+		}
 		err = s.storageUsage(ctx, &page)
 	}
 	if err != nil {
@@ -341,6 +347,19 @@ func (s *server) changeCommunity(r *http.Request, action string) error {
 	form := r.PostForm
 	name := form.Get("name")
 	switch action {
+	case "member-right":
+		if !validRight(form.Get("grant")) {
+			return status(400)
+		}
+		_, err := s.db.Exec(ctx, "UPDATE members SET invitation_right=$2 WHERE name=$1 AND NOT pending", name, form.Get("grant"))
+		return err
+	case "invite-caps":
+		options, err := inviteLimits(form)
+		if err != nil || options.Days < 1 || options.Days > 36500 || options.MaxUses < 1 || options.MaxUses > 2147483647 {
+			return status(400)
+		}
+		_, err = s.db.Exec(ctx, "UPDATE settings SET invite_days=$1,invite_uses=$2", options.Days, options.MaxUses)
+		return err
 	case "invite":
 		options, err := inviteLimits(form)
 		if err != nil {

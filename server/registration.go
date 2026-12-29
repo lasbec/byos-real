@@ -33,15 +33,13 @@ func (s *server) register(w http.ResponseWriter, r *http.Request, _ string) erro
 		if err := tx.QueryRow(ctx, "SELECT registration FROM settings FOR SHARE").Scan(&policy); err != nil {
 			return err
 		}
+		right := "none"
 		switch policy {
 		case "invite":
-			tag, err := tx.Exec(ctx, `UPDATE invitations SET uses=uses+1
+			err := tx.QueryRow(ctx, `UPDATE invitations SET uses=uses+1
  WHERE code=$1 AND NOT revoked AND (expires IS NULL OR expires>clock_timestamp())
- AND (max_uses=0 OR uses<max_uses)`, input.Invitation)
-			if err != nil {
-				return err
-			}
-			if tag.RowsAffected() != 1 {
+ AND (max_uses=0 OR uses<max_uses) RETURNING grant_right`, input.Invitation).Scan(&right)
+			if err == pgx.ErrNoRows {
 				var reason string
 				if err := tx.QueryRow(ctx, `SELECT coalesce((SELECT status FROM invitation_details
  WHERE code=$1),'invalid')`, input.Invitation).Scan(&reason); err != nil {
@@ -49,6 +47,9 @@ func (s *server) register(w http.ResponseWriter, r *http.Request, _ string) erro
 				}
 				w.Header().Set("Invitation-Status", reason)
 				return status(403)
+			}
+			if err != nil {
+				return err
 			}
 		case "approval":
 			response = 202
@@ -60,7 +61,9 @@ func (s *server) register(w http.ResponseWriter, r *http.Request, _ string) erro
 		if err != nil {
 			return err
 		}
-		tag, err := tx.Exec(ctx, "INSERT INTO members(name,password_hash,pending,display_name,bio,first_camera) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING", input.Username, string(hash), response == 202, input.DisplayName, input.Bio, input.FirstCamera)
+		tag, err := tx.Exec(ctx, `INSERT INTO members(name,password_hash,pending,display_name,bio,first_camera,invitation_right)
+ VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
+			input.Username, string(hash), response == 202, input.DisplayName, input.Bio, input.FirstCamera, right)
 		if err != nil {
 			return err
 		}

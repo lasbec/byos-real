@@ -92,6 +92,9 @@ The dashboard includes a local copy of HTMX 2.0.11 under the Zero-Clause BSD lic
 Registration defaults to invitation only. Choose a validity period in days and a registration limit per link.
 Both default to finite limits (seven days and one registration). Zero removes either limit independently.
 Share links privately. Revoke a link to prevent further use. The dashboard retains link history.
+Give members Invitation rights to issue finite links within the caps in Overview & settings.
+Extended invitation allows unlimited links and grants. Removing rights revokes links outside the remaining
+permissions. Suspending an account revokes all its links. Existing registrations remain unchanged.
 Switch to open registration, manual approval or
 administrator-created accounts only in server settings. Pending members cannot sign in until approved.
 Invitation QR codes are generated on the server. Opening a link shows the origin and code for manual entry
