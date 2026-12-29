@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"embed"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"html/template"
@@ -17,13 +18,22 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/skip2/go-qrcode"
 	"golang.org/x/crypto/bcrypt"
 )
 
 //go:embed admin
 var assets embed.FS
 
-var dashboard = template.Must(template.ParseFS(assets, "admin/index.html"))
+func inviteQR(host, code string) (template.URL, error) {
+	png, err := qrcode.Encode("https://"+host+"/join#"+code, qrcode.Medium, 256)
+	if err != nil {
+		return "", err
+	}
+	return template.URL("data:image/png;base64," + base64.StdEncoding.EncodeToString(png)), nil
+}
+
+var dashboard = template.Must(template.New("index.html").Funcs(template.FuncMap{"inviteQR": inviteQR}).ParseFS(assets, "admin/index.html"))
 
 type adminSession struct {
 	mu     sync.Mutex
@@ -56,16 +66,25 @@ func (a *adminSession) change(w http.ResponseWriter, signIn bool) {
 }
 
 func (s *server) mountAdmin(mux *http.ServeMux) {
+	mux.HandleFunc("GET /join", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		http.ServeFileFS(w, r, assets, "admin/join.html")
+	})
+	mux.HandleFunc("GET /join.js", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, assets, "admin/join.js")
+	})
+	mux.HandleFunc("GET /admin/style.css", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, assets, "admin/style.css")
+	})
 	secret := os.Getenv("ADMIN_TOKEN")
 	if len(secret) < 32 {
 		return
 	}
 	admin := &adminSession{}
-	for _, name := range []string{"style.css", "htmx.min.js"} {
-		mux.HandleFunc("GET /admin/"+name, func(w http.ResponseWriter, r *http.Request) {
-			http.ServeFileFS(w, r, assets, "admin/"+name)
-		})
-	}
+	mux.HandleFunc("GET /admin/htmx.min.js", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, assets, "admin/htmx.min.js")
+	})
 	mux.HandleFunc("GET /admin/photos/{id}/{camera}", s.handle(func(w http.ResponseWriter, r *http.Request, _ string) error {
 		if !admin.authenticated(r) {
 			return status(401)
@@ -81,7 +100,7 @@ func (s *server) mountAdmin(mux *http.ServeMux) {
 		return s.sendPhoto(w, id, r.PathValue("camera"))
 	}, false))
 	mux.Handle("/admin", http.NewCrossOriginProtection().Handler(s.handle(func(w http.ResponseWriter, r *http.Request, _ string) error {
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'")
 		w.Header().Set("Referrer-Policy", "same-origin")
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		authenticated := admin.authenticated(r)

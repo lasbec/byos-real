@@ -75,6 +75,10 @@
           <label>Invitation link<input readonly value="https://{{$.Host}}/join#{{.}}"></label>
           <button class="quiet" name="action" value="revoke">Revoke</button>
         </form>
+        <details>
+          <summary>Show QR code</summary>
+          <img width="256" height="256" alt="Invitation QR code" src="{{inviteQR $.Host .}}">
+        </details>
         {{end}}
       </section>
       <section id="posts">
