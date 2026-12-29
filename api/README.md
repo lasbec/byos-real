@@ -22,4 +22,8 @@ mode both sides must have confirmed the friendship. A photo URL grants no rights
 same rules, with the sole exception that authors can retrieve their own retained photos from earlier prompts.
 Unavailable posts and unauthorized access both return 404. Deletion covers both photos.
 
+Comments and reactions are visible only while both the parent and the responder's own post are visible
+in the current feed. Removing either post deletes the reply. A nonblank comment has up to 1000 Unicode
+characters. Photo reactions use the same JPEG limits and metadata stripping as daily photos.
+
 Validate from this directory with `npx --yes @redocly/cli@2 lint --extends=minimal openapi.yaml`.

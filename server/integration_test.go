@@ -156,7 +156,15 @@ func TestPrivateFeed(t *testing.T) {
 	call(bob, "GET", photo, "", nil, 404, nil)
 	exec("UPDATE settings SET friends_only=false")
 	call(bob, "GET", photo, "", nil, 200, nil)
+	reactionBody, boundary := multipartPhotos(t, "reaction")
+	var reaction Reply
+	call(bob, "POST", "photos/"+a.ID+"/replies", "multipart/form-data; boundary="+boundary, reactionBody, 201, &reaction)
+	call(alice, "GET", "replies/"+reaction.ID, "", nil, 200, nil)
 	call(bob, "DELETE", "photos/"+b.ID, "", nil, 204, nil)
+	call(alice, "GET", "replies/"+reaction.ID, "", nil, 404, nil)
+	if _, err := os.Stat(filepath.Join(s.media, reaction.ID)); !os.IsNotExist(err) {
+		t.Fatal("reaction remained after deleting the responder's post")
+	}
 	if _, err := os.Stat(filepath.Join(s.media, b.ID)); !os.IsNotExist(err) {
 		t.Fatal("deleted media remains")
 	}

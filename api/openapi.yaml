@@ -235,6 +235,80 @@ paths:
         '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         default: {$ref: '#/components/responses/Failure'}
+  /photos/{id}/replies:
+    parameters:
+      - {$ref: '#/components/parameters/PostId'}
+    get:
+      operationId: replies
+      summary: Read accessible comments and photo reactions on a current post
+      responses:
+        '200':
+          description: Oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Reply'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        default: {$ref: '#/components/responses/Failure'}
+    post:
+      operationId: reply
+      summary: Send a text comment or one photo reaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: {type: string, minLength: 1, maxLength: 1000}
+          multipart/form-data:
+            schema:
+              type: object
+              required: [reaction]
+              properties:
+                reaction: {type: string, format: binary}
+            encoding:
+              reaction: {contentType: image/jpeg}
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Reply'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '413': {description: Reaction exceeds the photo upload limits}
+        default: {$ref: '#/components/responses/Failure'}
+  /replies/{replyId}:
+    parameters:
+      - name: replyId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      operationId: downloadReaction
+      summary: Download a visible photo reaction
+      responses:
+        '200':
+          description: Reaction image
+          content:
+            image/jpeg:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        default: {$ref: '#/components/responses/Failure'}
+    delete:
+      operationId: deleteReply
+      summary: Delete your own comment or reaction
+      responses:
+        '204': {description: Deleted}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        default: {$ref: '#/components/responses/Failure'}
 components:
   securitySchemes:
     session:
@@ -247,6 +321,13 @@ components:
       required: true
       schema: {type: string, format: uuid}
   schemas:
+    Reply:
+      type: object
+      required: [id, author, text]
+      properties:
+        id: {type: string, format: uuid}
+        author: {type: string}
+        text: {type: string, description: Empty for a photo reaction}
     Prompt:
       type: object
       required: [start, deadline]

@@ -77,6 +77,12 @@ data class Relationship(val username: String, val state: String)
 @Serializable
 data class Memory(val start: Long, val post: Post)
 
+@Serializable
+data class Reply(val id: String, val author: String, val text: String)
+
+@Serializable
+private data class Comment(val text: String)
+
 enum class Camera { FRONT, REAR }
 
 class ApiError(val status: Int) : Exception("Server returned HTTP $status")
@@ -160,16 +166,41 @@ class ByosClient(engine: HttpClientEngine) : AutoCloseable {
         json.decodeFromString<List<Memory>>(send(path).bodyAsText())
     }
 
+    suspend fun replies(id: String): List<Reply> = lock.withLock {
+        json.decodeFromString<List<Reply>>(send("photos/${resourceId(id)}/replies").bodyAsText())
+    }
+
+    suspend fun comment(id: String, text: String): Reply = lock.withLock {
+        val body = json.encodeToString(Comment(text))
+        val response = send("photos/${resourceId(id)}/replies", HttpMethod.Post, body)
+        json.decodeFromString<Reply>(response.bodyAsText())
+    }
+
+    suspend fun react(id: String, jpeg: ByteArray): Reply = lock.withLock {
+        val headers = Headers.build { append(HttpHeaders.ContentType, "image/jpeg") }
+        val body = MultiPartFormDataContent(formData { append("reaction", jpeg, headers) })
+        val response = send("photos/${resourceId(id)}/replies", HttpMethod.Post, body)
+        json.decodeFromString<Reply>(response.bodyAsText())
+    }
+
+    suspend fun reaction(id: String): ByteArray = lock.withLock {
+        send("replies/${resourceId(id)}").body<ByteArray>()
+    }
+
+    suspend fun deleteReply(id: String): Unit = lock.withLock {
+        send("replies/${resourceId(id)}", HttpMethod.Delete)
+    }
+
     suspend fun photo(id: String, camera: Camera): ByteArray = lock.withLock {
-        send("photos/${postId(id)}/${camera.name.lowercase()}").body<ByteArray>()
+        send("photos/${resourceId(id)}/${camera.name.lowercase()}").body<ByteArray>()
     }
 
     suspend fun deletePost(id: String) = lock.withLock {
-        send("photos/${postId(id)}", HttpMethod.Delete)
+        send("photos/${resourceId(id)}", HttpMethod.Delete)
         updates = null
     }
 
-    private fun postId(id: String): String {
+    private fun resourceId(id: String): String {
         require(Regex("[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}").matches(id))
         return id
     }

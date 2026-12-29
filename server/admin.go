@@ -283,7 +283,7 @@ func (s *server) changeCommunity(r *http.Request, action string) error {
 		if err != nil {
 			return err
 		}
-		return s.remove(ctx, id)
+		return s.removeDue(ctx)
 	case "settings":
 		return s.saveSettings(ctx, form.Get)
 	default:

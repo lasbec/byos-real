@@ -20,6 +20,10 @@ func (s status) Error() string { return http.StatusText(int(s)) }
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
 	s.mountAdmin(mux)
+	mux.HandleFunc("GET /api/v1/photos/{id}/replies", s.handle(s.replies, true))
+	mux.HandleFunc("POST /api/v1/photos/{id}/replies", s.handle(s.reply, true))
+	mux.HandleFunc("GET /api/v1/replies/{replyId}", s.handle(s.reaction, true))
+	mux.HandleFunc("DELETE /api/v1/replies/{replyId}", s.handle(s.deleteReply, true))
 	mux.HandleFunc("GET /api/v1/server", s.handle(s.info, false))
 	mux.HandleFunc("POST /api/v1/registrations", s.handle(s.register, false))
 	mux.HandleFunc("GET /api/v1/friends", s.handle(s.friends, true))

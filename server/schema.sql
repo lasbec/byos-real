@@ -85,3 +85,25 @@ END $$;
 
 CREATE OR REPLACE TRIGGER remove_media AFTER DELETE ON posts
     FOR EACH ROW EXECUTE FUNCTION queue_media_removal();
+
+CREATE TABLE IF NOT EXISTS replies (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    parent uuid NOT NULL REFERENCES posts ON DELETE CASCADE,
+    responder uuid NOT NULL REFERENCES posts ON DELETE CASCADE,
+    body text NOT NULL CHECK (length(body) <= 1000),
+    created timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+
+CREATE INDEX IF NOT EXISTS replies_parent ON replies(parent);
+CREATE INDEX IF NOT EXISTS replies_responder ON replies(responder);
+
+CREATE OR REPLACE TRIGGER remove_reaction AFTER DELETE ON replies
+    FOR EACH ROW WHEN (OLD.body = '') EXECUTE FUNCTION queue_media_removal();
+
+CREATE OR REPLACE FUNCTION visible_replies(viewer text, active bigint)
+RETURNS TABLE(id uuid, parent uuid, author text, body text, created timestamptz)
+LANGUAGE sql STABLE AS $$
+    WITH allowed AS (SELECT * FROM visible_posts(viewer, active) WHERE prompt=active)
+    SELECT r.id, r.parent, a.author, r.body, r.created
+    FROM replies r JOIN allowed p ON p.id=r.parent JOIN allowed a ON a.id=r.responder
+$$;

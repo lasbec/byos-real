@@ -224,7 +224,7 @@ func (s *server) deletePost(w http.ResponseWriter, r *http.Request, member strin
 	if err != nil {
 		return err
 	}
-	if err := s.remove(ctx, id); err != nil {
+	if err := s.removeDue(ctx); err != nil {
 		return err
 	}
 	w.WriteHeader(204)
@@ -256,6 +256,10 @@ func (s *server) cleanup(ctx context.Context) error {
  AND prompt < (SELECT max(start_at) FROM prompts WHERE start_at<=$1)`, s.now().Unix()); err != nil {
 		return err
 	}
+	return s.removeDue(ctx)
+}
+
+func (s *server) removeDue(ctx context.Context) error {
 	rows, err := s.db.Query(ctx, "SELECT id::text FROM pending_deletions WHERE due_at<=now()")
 	if err != nil {
 		return err
