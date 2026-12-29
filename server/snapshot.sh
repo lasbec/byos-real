@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+fail() {
+    echo "$*" >&2
+    exit 1
+}
+
+[[ $# == 2 && ( $1 == backup || $1 == restore ) && -n $2 ]] ||
+    fail "Usage: $0 backup|restore DIRECTORY"
+snapshot=$(realpath -m -- "$2")
+cd "$(dirname "$0")"
+unset DB_PASSWORD ADMIN_TOKEN
+settings=.env
+
+compose() {
+    docker compose -f compose.yaml --env-file "$settings" "$@"
+}
+
+checksums() {
+    (cd "$snapshot" && sha256sum .env byos.dump photos.tar)
+}
+
+backup() {
+    [[ -f .env ]] || fail "Keep the server settings in .env before backing up."
+    running=$(compose ps --status running --services)
+    grep -Fxq db <<< "$running" && grep -Fxq server <<< "$running" ||
+        fail "Start the database and server before backing up."
+    mkdir -m 700 -- "$snapshot"
+    cat .env > "$snapshot/.env"
+    trap 'compose start --wait server' EXIT
+    trap 'exit 1' INT TERM
+    compose stop server
+    compose exec -T db pg_dump -U byos -Fc byos > "$snapshot/byos.dump"
+    compose run --rm --no-deps -T --entrypoint tar server -C /photos -cf - . > "$snapshot/photos.tar"
+    compose start --wait server
+    trap - EXIT INT TERM
+    checksums > "$snapshot/SHA256SUMS.partial"
+    mv "$snapshot/SHA256SUMS.partial" "$snapshot/SHA256SUMS"
+    echo "Backup complete in $snapshot"
+}
+
+restore() {
+    checksums | cmp - "$snapshot/SHA256SUMS" || fail "Incomplete or damaged snapshot."
+    settings="$snapshot/.env"
+    if [[ -e .env ]]; then
+        cmp -s .env "$settings" || fail "Refusing to overwrite a different .env file."
+    fi
+    containers=$(compose ps --all --quiet)
+    [[ -z $containers ]] || fail "Restore requires a fresh Compose project."
+    volumes=$(compose config --format json | jq -er '.volumes.database.name, .volumes.photos.name')
+    existing=$(docker volume ls -q)
+    while IFS= read -r volume; do
+        if grep -Fxq "$volume" <<< "$existing"; then
+            fail "Volume $volume already exists. Choose a new COMPOSE_PROJECT_NAME."
+        fi
+    done <<< "$volumes"
+    compose build server
+    if [[ ! -e .env ]]; then
+        (set -C; cat "$settings" > .env)
+    fi
+    compose up -d --wait db
+    compose exec -T db pg_restore -U byos --single-transaction -d byos < "$snapshot/byos.dump"
+    compose run --rm --no-deps -T --entrypoint tar server -C /photos -xf - < "$snapshot/photos.tar"
+    compose up -d --wait server
+    echo "Restored database and photos. Verify the app before routing traffic to this server."
+}
+
+"$1"

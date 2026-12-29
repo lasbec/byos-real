@@ -42,10 +42,27 @@ Use the same file flags for subsequent commands. Use `docker compose ps` to chec
 The server health check reads the current registration policy from PostgreSQL. Inspect failures with
 `docker compose logs server`.
 
-Back up the `photos` and `database` volumes with the services stopped, plus the private `.env`.
-Restore both volumes from the same snapshot with the same PostgreSQL major version.
-Check available space on the Docker data filesystem. Keep encrypted backups on a separate device.
-`docker compose down` keeps volumes. Adding `--volumes` destroys stored data.
+## Compose backup and recovery
+
+Use Bash, GNU coreutils, cmp, jq and Docker Compose with the supplied configuration. Keep settings in `.env`.
+Use the same `COMPOSE_PROJECT_NAME` as the running server for backups. Avoid concurrent maintenance or deployments.
+Check available space on the backup device and Docker host first.
+
+- Run `./snapshot.sh backup /mnt/backups/byos-$(date +%F)` with both services running. Use a new directory each time.
+  The API stops while PostgreSQL is dumped and photos are archived. It restarts before checksums are generated.
+  Only keep complete snapshots with `SHA256SUMS`. These contain private photos and plaintext secrets in `.env`.
+  Store them outside the repository on a separate encrypted device.
+- On a fresh host with the same project version, run `./snapshot.sh restore /mnt/backups/byos-2026-12-29`.
+  Use trusted backups only. Checksums detect corruption. Restore copies `.env`, refuses existing volumes or a
+  different `.env` and starts PostgreSQL and the API. For a rehearsal use a separate project and free port, e.g.
+  `COMPOSE_PROJECT_NAME=drill LOCAL_PORT=8081 ./snapshot.sh restore /mnt/backups/byos-2026-12-29`.
+  After a failed restore retry with a fresh project. Keep the original volumes until recovery is verified.
+- Check login, Memories and both photos before reconnecting the HTTPS proxy. Review account access, active sessions
+  and invitations as they return to their state at backup time. Start optional Caddy separately as described above.
+  `docker compose down` keeps volumes. Adding `--volumes` destroys stored data.
+
+Check script syntax with `bash -n snapshot.sh && bash -n test-snapshot.sh`. Run `./test-snapshot.sh` for an isolated
+recovery test with temporary Compose projects. It also needs OpenSSL, curl and Python 3 with Pillow.
 
 ## Browser administration
 
