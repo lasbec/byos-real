@@ -10,13 +10,13 @@ The people in each community choose who runs their server and where their photos
 The first impression should feel like a friend saving you a seat. A small, tilted photo brings playfulness.
 The steady hand beneath it conveys care.
 
-| Value | How it shows up |
-| --- | --- |
-| Belonging | Give familiar faces, names and everyday scenes the most space. |
-| Friendship | Invite a personal response. |
-| Autonomy | Show the selected server and the audience before someone shares a photo. |
-| Data security | Explain who can access stored photos and when the server deletes them. |
-| Simplicity | Give each screen one obvious next action and keep secondary choices within reach. |
+| Value         | How it shows up                                                                     |
+| ------------- | ----------------------------------------------------------------------------------- |
+| Belonging     | Give familiar faces, names and everyday scenes the most space.                      |
+| Friendship    | Invite a personal response.                                                          |
+| Autonomy      | Show the selected server and the audience before someone shares a photo.            |
+| Data security | Explain who can access stored photos and when the server deletes them.              |
+| Simplicity    | Give each screen one obvious next action and keep secondary choices within reach.   |
 
 ## Name and voice
 
@@ -51,25 +51,25 @@ The default fills suit light surfaces. SVG viewers supporting `prefers-color-sch
 in a dark context. Match the color scheme to the surface behind the logo.
 For static exports or viewers without media queries, use these assignments explicitly.
 
-| Part | Dark surface | Light surface |
-| --- | --- | --- |
-| Hand and Real | Sage | Pine |
-| Byos-, claim | Cloud | Midnight |
-| Photo | Butter with Butter stroke | Butter with Pine stroke |
+| Part          | Dark surface              | Light surface           |
+| ------------- | ------------------------- | ----------------------- |
+| Hand and Real | Sage                      | Pine                    |
+| Byos-, claim  | Cloud                     | Midnight                |
+| Photo         | Butter with Butter stroke | Butter with Pine stroke |
 
 ## Color
 
 Dark is the primary brand setting. Use the same layout, type hierarchy and emphasis in light mode.
 
-| Color | Hex | Dark use | Light use |
-| --- | --- | --- | --- |
-| Midnight | `#171B1A` | Canvas, text on Sage | Main text |
-| Charcoal | `#242A28` | Raised surface | Supporting text |
-| Sage | `#91C6A4` | Primary action, links, focus | Decorative fill |
-| Pine | `#356B4B` | Decorative fill | Primary action, links, focus |
-| Cloud | `#F4F5F0` | Main text | Canvas, text on Pine |
-| Mist | `#A6B0AA` | Supporting text | Decorative dividers |
-| Butter | `#F2D58A` | Photo in the mark, rare highlights | Accents with Midnight text |
+| Color    | Hex       | Dark use                           | Light use                    |
+| -------- | --------- | ---------------------------------- | ---------------------------- |
+| Midnight | `#171B1A` | Canvas, text on Sage               | Main text                    |
+| Charcoal | `#242A28` | Raised surface                     | Supporting text              |
+| Sage     | `#91C6A4` | Primary action, links, focus       | Decorative fill              |
+| Pine     | `#356B4B` | Decorative fill                    | Primary action, links, focus |
+| Cloud    | `#F4F5F0` | Main text                          | Canvas, text on Pine         |
+| Mist     | `#A6B0AA` | Supporting text                     | Decorative dividers          |
+| Butter   | `#F2D58A` | Photo in the mark, rare highlights | Accents with Midnight text   |
 
 Pair Midnight on Sage (8.95:1) or Cloud on Pine (5.71:1).
 Mist on Charcoal gives 6.55:1. Mist on Cloud gives only 2.04:1, so use Charcoal for light-mode captions.
