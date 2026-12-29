@@ -49,7 +49,7 @@ func parsePhotos(reader *multipart.Reader, fields ...string) (map[string][]byte,
 	}
 	for {
 		part, err := reader.NextRawPart()
-		if errors.Is(err, io.EOF) {
+		if err == io.EOF {
 			break
 		}
 		if err != nil {

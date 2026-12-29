@@ -73,3 +73,17 @@ func TestGracePeriod(t *testing.T) {
 		t.Fatal("incorrect grace boundary")
 	}
 }
+
+func TestInterruptedMultipartUpload(t *testing.T) {
+	body, boundary := multipartPhotos(t, "front", "rear")
+	withoutNewline := bytes.NewReader(body.Bytes()[:body.Len()-2])
+	if _, err := parsePhotos(multipart.NewReader(withoutNewline, boundary), "front", "rear"); err != nil {
+		t.Fatal(err)
+	}
+	for _, missing := range []int{3, 4, 5} {
+		truncated := bytes.NewReader(body.Bytes()[:body.Len()-missing])
+		if _, err := parsePhotos(multipart.NewReader(truncated, boundary), "front", "rear"); !errors.Is(err, status(400)) {
+			t.Errorf("missing %d bytes: got %v, want invalid request", missing, err)
+		}
+	}
+}
