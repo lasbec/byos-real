@@ -39,6 +39,7 @@ type adminSession struct {
 	mu     sync.Mutex
 	token  string
 	expiry time.Time
+	now    func() time.Time
 }
 
 const adminCookie = "__Host-byos-admin"
@@ -50,19 +51,38 @@ func (a *adminSession) authenticated(r *http.Request) bool {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return time.Now().Before(a.expiry) && subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(a.token)) == 1
+	return a.now().Before(a.expiry) && subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(a.token)) == 1
 }
 
 func (a *adminSession) change(w http.ResponseWriter, signIn bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	age := -1
-	if signIn {
-		age = 3600
+	if !signIn {
+		a.token = ""
+		a.expiry = time.Time{}
+		clearAdminCookie(w)
+		return
 	}
 	a.token = rand.Text() + rand.Text()
-	a.expiry = time.Now().Add(time.Duration(age) * time.Second)
-	http.SetCookie(w, &http.Cookie{Name: adminCookie, Value: a.token, MaxAge: age, Secure: true, HttpOnly: true, Path: "/", SameSite: http.SameSiteStrictMode})
+	a.expiry = a.now().Add(time.Hour)
+	http.SetCookie(w, &http.Cookie{Name: adminCookie, Value: a.token, Secure: true, HttpOnly: true, Path: "/", SameSite: http.SameSiteStrictMode})
+}
+
+func clearAdminCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{Name: adminCookie, MaxAge: -1, Secure: true, HttpOnly: true, Path: "/", SameSite: http.SameSiteStrictMode})
+}
+
+func expiredAdmin(w http.ResponseWriter, r *http.Request) {
+	clearAdminCookie(w)
+	query := adminFilters(r.URL.Query())
+	query.Set("expired", "1")
+	target := "/admin?" + query.Encode()
+	if r.Header.Get("HX-Request") == "true" {
+		w.Header().Set("HX-Redirect", target)
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
 func (s *server) mountAdmin(mux *http.ServeMux) {
@@ -81,13 +101,17 @@ func (s *server) mountAdmin(mux *http.ServeMux) {
 	if len(secret) < 32 {
 		return
 	}
-	admin := &adminSession{}
+	admin := &adminSession{now: s.now}
 	mux.HandleFunc("GET /admin/htmx.min.js", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFileFS(w, r, assets, "admin/htmx.min.js")
 	})
 	mux.HandleFunc("GET /admin/photos/{id}/{camera}", s.handle(func(w http.ResponseWriter, r *http.Request, _ string) error {
 		if !admin.authenticated(r) {
-			return status(401)
+			if _, err := r.Cookie(adminCookie); err != nil {
+				return status(401)
+			}
+			expiredAdmin(w, r)
+			return nil
 		}
 		var id string
 		query := "SELECT id::text FROM posts WHERE id::text=$1"
@@ -111,7 +135,14 @@ func (s *server) mountAdmin(mux *http.ServeMux) {
 		switch r.Method {
 		case "GET":
 			if !authenticated {
-				return dashboard.Execute(w, nil)
+				if r.URL.Query().Get("expired") == "1" {
+					return dashboard.Execute(w, adminPage{Error: "Session expired"})
+				}
+				if _, err := r.Cookie(adminCookie); err == nil || r.Header.Get("HX-Request") == "true" {
+					expiredAdmin(w, r)
+					return nil
+				}
+				return dashboard.Execute(w, adminPage{})
 			}
 			return s.renderAdmin(w, r)
 		case "POST":
@@ -131,7 +162,8 @@ func (s *server) mountAdmin(mux *http.ServeMux) {
 				}
 				admin.change(w, true)
 			case !authenticated:
-				return status(401)
+				expiredAdmin(w, r)
+				return nil
 			case action == "logout":
 				admin.change(w, false)
 			default:
@@ -140,7 +172,7 @@ func (s *server) mountAdmin(mux *http.ServeMux) {
 				}
 			}
 			target := "/admin"
-			if action != "login" && action != "logout" {
+			if action != "logout" {
 				if query := adminFilters(r.URL.Query()).Encode(); query != "" {
 					target += "?" + query
 				}

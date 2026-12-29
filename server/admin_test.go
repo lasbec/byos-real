@@ -6,12 +6,13 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestAdminAccess(t *testing.T) {
 	token := strings.Repeat("x", 40)
 	t.Setenv("ADMIN_TOKEN", token)
-	s := &server{}
+	s := &server{now: time.Now}
 	handler := s.routes()
 	post := func(origin, action, key string, cookie *http.Cookie, expected int) *httptest.ResponseRecorder {
 		t.Helper()
@@ -31,7 +32,7 @@ func TestAdminAccess(t *testing.T) {
 	}
 	const home = "https://home.test"
 	post(home, "login", "wrong", nil, 401)
-	post(home, "suspend", "", nil, 401)
+	post(home, "suspend", "", nil, 303)
 	r := httptest.NewRequest("GET", home+"/admin/photos/id/front", nil)
 	res := httptest.NewRecorder()
 	handler.ServeHTTP(res, r)
@@ -44,7 +45,7 @@ func TestAdminAccess(t *testing.T) {
 	}
 	post("https://remote.test", "suspend", "", cookie, 403)
 	post(home, "logout", "", cookie, 303)
-	post(home, "suspend", "", cookie, 401)
+	post(home, "suspend", "", cookie, 303)
 }
 
 func TestMediaSpaceWarning(t *testing.T) {
