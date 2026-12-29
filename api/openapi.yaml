@@ -86,9 +86,20 @@ paths:
     get:
       operationId: updates
       summary: Get the active prompt, 30 upcoming days and accessible posts
+      parameters:
+        - name: If-None-Match
+          in: header
+          description: ETag of the in-memory schedule and feed for this session
+          schema: {type: string}
       responses:
+        '304':
+          description: The authorized schedule and feed are unchanged
+          headers:
+            ETag: {schema: {type: string}, required: true}
         '200':
           description: Replace the schedule and feed together
+          headers:
+            ETag: {schema: {type: string}}
           content:
             application/json:
               schema:

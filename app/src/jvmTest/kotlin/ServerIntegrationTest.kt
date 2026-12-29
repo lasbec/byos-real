@@ -10,6 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
@@ -31,6 +32,7 @@ class ServerIntegrationTest {
                     }.status)
                     val first = alice.signIn(server, "alice", password)
                     assertFalse(first.unlocked)
+                    assertSame(first, alice.refresh())
                     assertEquals(30, first.upcoming.size)
                     val a = alice.publish(first.current.start, jpeg, jpeg)
                     val second = bob.signIn(server, "bob", password)

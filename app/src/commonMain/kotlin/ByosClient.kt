@@ -7,6 +7,7 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
+import io.ktor.client.request.header
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -112,6 +113,7 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
     private var base: String? = null
     private var session: Session? = null
 
+    private var updatesTag: String? = null
     var updates: Updates? = null
         private set
 
@@ -252,8 +254,14 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
     }
 
     private suspend fun refreshLocked(): Updates {
-        val response = send("updates")
-        return json.decodeFromString<Updates>(response.bodyAsText()).also { updates = it }
+        val previous = updates
+        val validator = previous?.let { updatesTag }
+        val response = send("updates", validator = validator)
+        if (response.status.value == 304) return checkNotNull(previous)
+        val snapshot = json.decodeFromString<Updates>(response.bodyAsText())
+        updatesTag = response.headers[HttpHeaders.ETag]
+        updates = snapshot
+        return snapshot
     }
 
     private suspend fun send(
@@ -261,12 +269,17 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
         method: HttpMethod = HttpMethod.Get,
         payload: Any? = null,
         endpoint: String = checkNotNull(base),
+        validator: String? = null,
     ): HttpResponse {
         val response = http.request("$endpoint/$path") {
             this.method = method
+            validator?.let { header(HttpHeaders.IfNoneMatch, it) }
             session?.let { bearerAuth(it.token) }
             if (payload is String) contentType(ContentType.Application.Json)
             if (payload != null) setBody(payload)
+        }
+        if (validator != null && response.status.value == 304 && response.headers[HttpHeaders.ETag] == validator) {
+            return response
         }
         if (response.status.value == 401) {
             clear()
@@ -277,6 +290,7 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
     }
 
     private fun clear() {
+        updatesTag = null
         updates = null
         session = null
         base = null

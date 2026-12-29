@@ -2,7 +2,11 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -64,5 +68,26 @@ func (s *server) updates(w http.ResponseWriter, r *http.Request, member string) 
 		return err
 	}
 	result.Unlocked = len(result.Posts) > 0
-	return respond(w, 200, result)
+	return writeUpdates(w, r, result)
+}
+
+func writeUpdates(w http.ResponseWriter, r *http.Request, result Updates) error {
+	data, err := json.Marshal(result)
+	if err != nil {
+		return err
+	}
+	tag := fmt.Sprintf(`"%x"`, sha256.Sum256(data))
+	w.Header().Set("ETag", tag)
+	for _, field := range r.Header.Values("If-None-Match") {
+		for candidate := range strings.SplitSeq(field, ",") {
+			value := strings.TrimSpace(candidate)
+			if value == "*" || strings.TrimPrefix(value, "W/") == tag {
+				w.WriteHeader(http.StatusNotModified)
+				return nil
+			}
+		}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, err = w.Write(data)
+	return err
 }

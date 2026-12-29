@@ -10,6 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 
 class ByosClientTest {
     @Test
@@ -42,6 +43,45 @@ class ByosClientTest {
             assertNull(client.updates)
             assertFailsWith<IllegalStateException> { client.refresh() }
             assertEquals(3, requests)
+        }
+        engine.close()
+    }
+
+    @Test
+    fun revalidatesOnlyTheActiveSessionsSnapshot() = runTest {
+        val tag = "\"today\""
+        val headers = headersOf(HttpHeaders.ETag, tag)
+        val snapshot = """{"current":{"start":1,"deadline":121},"upcoming":[],"unlocked":false,"posts":[]}"""
+        var requests = 0
+        val engine = MockEngine { request ->
+            val validator = request.headers[HttpHeaders.IfNoneMatch]
+            when (requests++) {
+                0, 4 -> {
+                    assertNull(validator)
+                    assertNull(request.headers[HttpHeaders.Authorization])
+                    respond("""{"token":"value"}""")
+                }
+                1, 5 -> {
+                    assertNull(validator)
+                    respond(snapshot, headers = headers)
+                }
+                2 -> {
+                    assertEquals(tag, validator)
+                    respond("", HttpStatusCode.NotModified, headers)
+                }
+                3 -> {
+                    assertNull(validator)
+                    respond("", HttpStatusCode.NoContent)
+                }
+                else -> respond("", HttpStatusCode.NotModified, headersOf(HttpHeaders.ETag, "\"other\""))
+            }
+        }
+        ByosClient(engine).use { client ->
+            val first = client.signIn("https://one.test", "alice", "password")
+            assertSame(first, client.refresh())
+            client.signOut()
+            client.signIn("https://two.test", "bob", "password")
+            assertEquals(304, assertFailsWith<ApiError> { client.refresh() }.status)
         }
         engine.close()
     }

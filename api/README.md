@@ -11,6 +11,11 @@ for confirmation and send the code only in the registration body. Successful reg
 With `approval`, wait for the operator to accept the account before signing in. With `closed`, only operators
 can create accounts.
 
+A client holding the current `updates` snapshot in memory may send its ETag in `If-None-Match` on the next
+refresh in that session. The server checks authorization and visibility on every request. A 304 confirms the
+entire snapshot still applies, including the schedule. A 200 replaces both snapshot and validator. Never persist
+the snapshot or reuse a validator across sessions. A server may always return a full snapshot.
+
 Fetch `updates` at sign-in, on launch and on every refresh, even while the feed is locked. Replace the local
 schedule with the returned snapshot. All times are Unix seconds in UTC. The latest started prompt stays active
 until the next starts. Upload for the displayed prompt only. The server marks a post late if it receives the
