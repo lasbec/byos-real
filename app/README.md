@@ -34,7 +34,9 @@ Gradle 8.14.3. Point `ANDROID_HOME` at the SDK. From `app/` run these commands.
 If you decline camera or notification access, the app offers a shortcut to system settings.
 You can still paste an invitation without camera access. Android Back closes a photo preview or conversation.
 
-CameraX starts with the front camera by default. Review both before posting.
+CameraX starts with the front camera by default. Wait for the preview, tap, then switch to the next view.
+Tap again or wait five seconds for automatic capture. Resume restarts the countdown. Review both before posting.
+If the second camera fails, Retry keeps your first photo.
 The client stores one encrypted session with Android Keystore and refreshes the schedule on foreground updates.
 Reminders use local inexact alarms. Device power management can delay them. Opening the app replenishes
 the next 30 prompts. Sign out to remove the saved session and cancel reminders before switching servers.

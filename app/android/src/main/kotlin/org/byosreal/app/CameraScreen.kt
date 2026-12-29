@@ -22,52 +22,58 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.exifinterface.media.ExifInterface
+import androidx.lifecycle.Observer
+import byosreal.CaptureSequence
 import byosreal.Camera
 import byosreal.Capture
 import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun CameraScreen(activity: ComponentActivity, first: Camera?, done: (Capture?) -> Unit) {
-    val view = remember { PreviewView(activity) }
+internal fun CameraScreen(activity: ComponentActivity, first: Camera?, foreground: Boolean, done: (Capture?) -> Unit) {
+    val sequence = remember { CaptureSequence(first) }
+    val front = sequence.front
+    val enabled = foreground && !sequence.failed
+    val view = remember(front, enabled) {
+        PreviewView(activity).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE }
+    }
     val executor = remember { ContextCompat.getMainExecutor(activity) }
     val scope = rememberCoroutineScope()
-    var initial by remember { mutableStateOf<ByteArray?>(null) }
-    var capturing by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
-    var shutter by remember { mutableStateOf<ImageCapture?>(null) }
-    val front = (first != Camera.REAR) == (initial == null)
+    var shutter by remember(view) { mutableStateOf<ImageCapture?>(null) }
 
-    fun shoot(camera: ImageCapture) {
-        capturing = true
+    fun shoot() {
+        val camera = shutter ?: return
         val bytes = ByteArrayOutputStream()
         val options = ImageCapture.OutputFileOptions.Builder(bytes).build()
         camera.takePicture(options, executor, object : ImageCapture.OnImageSavedCallback {
             override fun onError(exception: ImageCaptureException) {
-                failed = true
+                sequence.fail()
             }
 
             override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                 scope.launch {
                     try {
                         val jpeg = withContext(Dispatchers.Default) { normalize(bytes.toByteArray()) }
-                        val previous = initial
-                        when {
-                            first == null -> done(Capture(jpeg, jpeg))
-                            previous == null -> initial = jpeg
-                            else -> done(Capture.fromSequence(first, previous, jpeg))
-                        }
+                        sequence.saved(jpeg, done)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
                     } catch (_: Exception) {
-                        failed = true
+                        sequence.fail()
                     }
                 }
             }
         })
     }
 
-    DisposableEffect(front) {
+    if (enabled) DisposableEffect(view) {
+        val observer = Observer<PreviewView.StreamState> {
+            sequence.preview(it == PreviewView.StreamState.STREAMING)
+        }
+        view.previewStreamState.observe(activity, observer)
         var active = true
         val future = ProcessCameraProvider.getInstance(activity)
         var provider: ProcessCameraProvider? = null
@@ -81,15 +87,25 @@ internal fun CameraScreen(activity: ComponentActivity, first: Camera?, done: (Ca
                     val image = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
                     cameras.bindToLifecycle(activity, lens, preview, image)
                     shutter = image
-                    if (initial != null) shoot(image)
                 } catch (_: Exception) {
-                    failed = true
+                    sequence.fail()
                 }
             }
         }, executor)
         onDispose {
             active = false
+            view.previewStreamState.removeObserver(observer)
+            sequence.preview(false)
             provider?.unbindAll()
+        }
+    }
+
+    LaunchedEffect(view, sequence.live, sequence.capturing, shutter) {
+        if (enabled && !sequence.capturing) {
+            if (!sequence.live) {
+                delay(12_000)
+                if (!sequence.live && !sequence.capturing) sequence.fail()
+            } else if (shutter != null) sequence.countdown(::shoot)
         }
     }
 
@@ -98,21 +114,30 @@ internal fun CameraScreen(activity: ComponentActivity, first: Camera?, done: (Ca
         Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        AndroidView(factory = { view }, modifier = Modifier.fillMaxWidth().weight(1f))
+        key(view) {
+            AndroidView(factory = { view }, modifier = Modifier.fillMaxWidth().weight(1f))
+        }
         val label = when {
-            failed -> "Camera unavailable. Close and try again."
-            capturing -> "Hold still…"
-            first == null -> "Take a photo reaction"
-            first == Camera.REAR -> "Rear first, then front automatically"
-            else -> "Front first, then rear automatically"
+            sequence.failed -> "Camera unavailable. Try again."
+            sequence.switching -> "Switching cameras…"
+            sequence.capturing -> "Hold still…"
+            !sequence.live -> "Waiting for camera…"
+            sequence.second -> "Taking photo in ${sequence.seconds ?: 5} s"
+            sequence.selfie -> "Take a selfie"
+            front -> "Front first, then rear after five seconds"
+            else -> "Rear first, then front after five seconds"
         }
         Text(label, color = Color.White, modifier = Modifier.padding(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Button(onClick = { done(null) }) { Text("Cancel") }
-            Button(
-                onClick = { shutter?.let { shoot(it) } },
-                enabled = shutter != null && !capturing && !failed,
-            ) { Text(if (first == null) "Take and send" else "Take photos") }
+            if (sequence.failed) {
+                Button(onClick = sequence::retry) { Text("Retry") }
+            } else {
+                Button(
+                    onClick = { sequence.shoot(::shoot) },
+                    enabled = enabled && shutter != null && sequence.ready,
+                ) { Text(if (sequence.second) "Capture now" else "Take photo") }
+            }
         }
     }
 }

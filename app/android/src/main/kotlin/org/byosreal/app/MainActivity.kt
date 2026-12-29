@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity(), Device {
                 BackHandler(enabled = camera == null, onBack = back)
             }
             camera?.let { continuation ->
-                CameraScreen(this, firstCamera) { result ->
+                CameraScreen(this, firstCamera, foreground) { result ->
                     if (camera === continuation) {
                         camera = null
                         continuation.resume(result)
