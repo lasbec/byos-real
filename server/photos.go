@@ -166,14 +166,39 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request, fields []string,
 		return err
 	}
 	for camera, data := range photos {
-		if err := os.WriteFile(filepath.Join(dir, camera), data, 0600); err != nil {
+		if err := writePhoto(filepath.Join(dir, camera), data); err != nil {
 			return err
 		}
+	}
+	if err := syncDirectory(dir); err != nil {
+		return err
+	}
+	if err := syncDirectory(s.media); err != nil {
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
 	return respond(w, 201, result)
+}
+
+func writePhoto(path string, data []byte) error {
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	if _, err = file.Write(data); err == nil {
+		err = file.Sync()
+	}
+	return errors.Join(err, file.Close())
+}
+
+func syncDirectory(path string) error {
+	dir, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	return errors.Join(dir.Sync(), dir.Close())
 }
 
 func (s *server) photo(w http.ResponseWriter, r *http.Request, member string) error {
@@ -242,6 +267,9 @@ func (s *server) remove(ctx context.Context, id string) error {
 		return err
 	}
 	if err := os.RemoveAll(filepath.Join(s.media, id)); err != nil {
+		return err
+	}
+	if err := syncDirectory(s.media); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
