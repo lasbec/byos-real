@@ -1,6 +1,7 @@
 CREATE TABLE IF NOT EXISTS settings (
     singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
     registration text NOT NULL DEFAULT 'invite' CHECK (registration IN ('invite','open','approval','closed')),
+    realmojis text[] NOT NULL DEFAULT ARRAY['🙃','😏','🤩','😬','🤭'] CHECK (cardinality(realmojis)=5),
     friends_only boolean NOT NULL,
     retention_days integer NOT NULL DEFAULT 0 CHECK (retention_days >= 0),
     timezone text NOT NULL,
@@ -55,6 +56,7 @@ CREATE TABLE IF NOT EXISTS posts (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     author text NOT NULL REFERENCES members,
     prompt bigint NOT NULL REFERENCES prompts(start_at),
+    excuse text NOT NULL DEFAULT '' CHECK (length(excuse)<=36),
     late boolean NOT NULL,
     UNIQUE (prompt, author)
 );
@@ -96,6 +98,7 @@ CREATE TABLE IF NOT EXISTS replies (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     parent uuid NOT NULL REFERENCES posts ON DELETE CASCADE,
     responder uuid NOT NULL REFERENCES posts ON DELETE CASCADE,
+    slot integer CHECK (slot IS NULL OR (slot BETWEEN 1 AND 5 AND body='')),
     body text NOT NULL CHECK (length(body) <= 1000),
     created timestamptz NOT NULL DEFAULT clock_timestamp()
 );
@@ -104,7 +107,7 @@ CREATE INDEX IF NOT EXISTS replies_parent ON replies(parent);
 CREATE INDEX IF NOT EXISTS replies_responder ON replies(responder);
 
 CREATE OR REPLACE TRIGGER remove_reaction AFTER DELETE ON replies
-    FOR EACH ROW WHEN (OLD.body = '') EXECUTE FUNCTION queue_media_removal();
+    FOR EACH ROW WHEN (OLD.body = '' AND OLD.slot IS NULL) EXECUTE FUNCTION queue_media_removal();
 
 CREATE OR REPLACE FUNCTION visible_replies(viewer text, active bigint)
 RETURNS TABLE(id uuid, parent uuid, author text, body text, created timestamptz)
@@ -113,3 +116,10 @@ LANGUAGE sql STABLE AS $$
     SELECT r.id, r.parent, a.author, r.body, r.created
     FROM replies r JOIN allowed p ON p.id=r.parent JOIN allowed a ON a.id=r.responder
 $$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS one_realmoji ON replies(parent,responder) WHERE slot IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS excuses (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    body text UNIQUE NOT NULL CHECK (length(body) BETWEEN 1 AND 36)
+);
