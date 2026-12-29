@@ -22,8 +22,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.CancellationException
+import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
@@ -31,6 +33,42 @@ import kotlinx.datetime.toLocalDateTime
 private fun date(seconds: Long): String {
     val time = Instant.fromEpochSeconds(seconds).toLocalDateTime(TimeZone.currentSystemDefault())
     return "${time.date}  ·  ${time.time.toString().take(5)}"
+}
+
+internal fun postingWindow(prompt: Prompt, now: Long): String {
+    val remaining = prompt.deadline - now.coerceAtLeast(prompt.start)
+    if (remaining <= 0) return "Window closed · You can still post"
+    val minutes = remaining / 60 % 60
+    val seconds = (remaining % 60).toString().padStart(2, '0')
+    val time = if (remaining < 3600) "$minutes:$seconds" else {
+        "${remaining / 3600}:${minutes.toString().padStart(2, '0')}:$seconds"
+    }
+    return "$time left to post on time"
+}
+
+@OptIn(kotlin.time.ExperimentalTime::class)
+@Composable
+private fun PostingWindow(prompt: Prompt) {
+    val now by produceState(Clock.System.now().epochSeconds, prompt) {
+        while (true) {
+            val instant = Clock.System.now()
+            value = instant.epochSeconds
+            if (value >= prompt.deadline) break
+            delay(1000L - instant.nanosecondsOfSecond / 1_000_000)
+        }
+    }
+    Surface(
+        color = if (now < prompt.deadline) MaterialTheme.colorScheme.primaryContainer
+            else MaterialTheme.colorScheme.surfaceVariant,
+        shape = corners,
+        modifier = Modifier.padding(vertical = 12.dp),
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Timer, null, Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(postingWindow(prompt, now), fontWeight = FontWeight.SemiBold)
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -70,6 +108,7 @@ internal fun Home(model: Community, today: Updates) {
                 ) {
                     when {
                         draft != null -> item {
+                            PostingWindow(today.current)
                             PhotoPair(model, null, draft)
                             Text("Share both photos as ${model.username} on ${model.server}",
                                 Modifier.padding(vertical = 14.dp))
@@ -124,7 +163,8 @@ private fun LockedFeed(model: Community, prompt: Prompt) {
     Text("Your moment", fontSize = 26.sp, fontWeight = FontWeight.Bold)
     Text("Prompt at ${date(prompt.start)}", Modifier.padding(vertical = 6.dp),
         color = MaterialTheme.colorScheme.primary)
-    Text("Post a front and rear photo to see today's feed. After the window closes, photos are marked late.")
+    PostingWindow(prompt)
+    Text("Post both photos to see today's feed. The server marks late uploads when it receives them.")
     Spacer(Modifier.height(22.dp))
     Button(model::capture, Modifier.fillMaxWidth().height(54.dp), enabled = !model.busy) {
         Icon(Icons.Rounded.PhotoCamera, null)

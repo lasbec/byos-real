@@ -16,6 +16,15 @@ import kotlinx.coroutines.test.runTest
 
 class CommunityTest {
     @Test
+    fun countdownUsesThePromptDeadlineAndStillAllowsLatePosts() {
+        val prompt = Prompt(100, 220)
+        assertEquals("2:00 left to post on time", postingWindow(prompt, 90))
+        assertEquals("0:01 left to post on time", postingWindow(prompt, 219))
+        assertEquals("Window closed · You can still post", postingWindow(prompt, 220))
+        assertEquals("1:00:00 left to post on time", postingWindow(Prompt(1, 3601), 1))
+    }
+
+    @Test
     fun scheduleChangesInvalidateUnsentPhotosAndSignOutClearsPrivateData() = runTest {
         var current = 10
         val engine = MockEngine { request ->
