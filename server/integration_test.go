@@ -157,6 +157,20 @@ func TestPrivateFeed(t *testing.T) {
 	call(alice, "GET", photo, "", nil, 401, nil)
 	exec("UPDATE members SET suspended=false WHERE name='alice'")
 	call(alice, "GET", "updates", "", nil, 401, nil)
+	now = now.Add(48 * time.Hour)
+	if err := s.cleanup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(s.media, a.ID)); err != nil {
+		t.Fatal("unlimited retention removed a post")
+	}
+	exec("UPDATE settings SET retention_days=1")
+	if err := s.cleanup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(s.media, a.ID)); !os.IsNotExist(err) {
+		t.Fatal("expired post remains")
+	}
 	call(bob, "DELETE", "session", "", nil, 204, nil)
 	call(bob, "GET", "updates", "", nil, 401, nil)
 }

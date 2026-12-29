@@ -21,6 +21,7 @@ services:
     environment:
       DATABASE_URL: postgres://byos:${DB_PASSWORD}@db:5432/byos?sslmode=disable
       FRIENDS_ONLY: ${FRIENDS_ONLY:-true}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
       TIMEZONE: ${TIMEZONE:-UTC}
       START_HOUR: ${START_HOUR:-9}
       END_HOUR: ${END_HOUR:-21}

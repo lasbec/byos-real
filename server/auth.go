@@ -19,6 +19,7 @@ func (s status) Error() string { return http.StatusText(int(s)) }
 
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
+	s.mountAdmin(mux)
 	mux.HandleFunc("GET /api/v1/friends", s.handle(s.friends, true))
 	mux.HandleFunc("PUT /api/v1/friends/{username}", s.handle(s.approve, true))
 	mux.HandleFunc("DELETE /api/v1/friends/{username}", s.handle(s.removeFriend, true))

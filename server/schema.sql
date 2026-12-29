@@ -1,6 +1,7 @@
 CREATE TABLE IF NOT EXISTS settings (
     singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
     friends_only boolean NOT NULL,
+    retention_days integer NOT NULL DEFAULT 0 CHECK (retention_days >= 0),
     timezone text NOT NULL,
     start_hour integer NOT NULL CHECK (start_hour >= 0),
     end_hour integer NOT NULL CHECK (end_hour <= 24 AND end_hour > start_hour),
@@ -68,3 +69,12 @@ RETURNS SETOF posts LANGUAGE sql STABLE AS $$
         )
     )
 $$;
+
+CREATE OR REPLACE FUNCTION queue_media_removal() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    INSERT INTO pending_deletions VALUES (OLD.id, now());
+    RETURN OLD;
+END $$;
+
+CREATE OR REPLACE TRIGGER remove_media AFTER DELETE ON posts
+    FOR EACH ROW EXECUTE FUNCTION queue_media_removal();

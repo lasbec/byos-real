@@ -174,6 +174,13 @@ func (s *server) photo(w http.ResponseWriter, r *http.Request, member string) er
 	if err != nil {
 		return err
 	}
+	return s.sendPhoto(w, id, camera)
+}
+
+func (s *server) sendPhoto(w http.ResponseWriter, id, camera string) error {
+	if camera != "front" && camera != "rear" {
+		return status(404)
+	}
 	file, err := os.Open(filepath.Join(s.media, id, camera))
 	if errors.Is(err, os.ErrNotExist) {
 		return status(404)
@@ -190,9 +197,7 @@ func (s *server) photo(w http.ResponseWriter, r *http.Request, member string) er
 func (s *server) deletePost(w http.ResponseWriter, r *http.Request, member string) error {
 	ctx := r.Context()
 	var id string
-	err := s.db.QueryRow(ctx, `WITH removed AS (
- DELETE FROM posts WHERE author=$1 AND id::text=$2 RETURNING id
- ) INSERT INTO pending_deletions SELECT id FROM removed RETURNING id::text`, member, r.PathValue("id")).Scan(&id)
+	err := s.db.QueryRow(ctx, `DELETE FROM posts WHERE author=$1 AND id::text=$2 RETURNING id::text`, member, r.PathValue("id")).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return status(404)
 	}
@@ -224,6 +229,11 @@ func (s *server) remove(ctx context.Context, id string) error {
 
 func (s *server) cleanup(ctx context.Context) error {
 	if _, err := s.db.Exec(ctx, "DELETE FROM sessions WHERE expires<=now()"); err != nil {
+		return err
+	}
+	if _, err := s.db.Exec(ctx, `DELETE FROM posts USING settings
+ WHERE retention_days>0 AND prompt <= $1::bigint - retention_days::bigint*86400
+ AND prompt < (SELECT max(start_at) FROM prompts WHERE start_at<=$1)`, s.now().Unix()); err != nil {
 		return err
 	}
 	rows, err := s.db.Query(ctx, "SELECT id::text FROM pending_deletions WHERE due_at<=now()")

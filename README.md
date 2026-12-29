@@ -12,6 +12,6 @@ backend, and developers can implement the public interface independently.
 
 The first working flow covers local sign-in, daily schedules, private photo uploads and feed access.
 Run the [client integration test](app/README.md) to exercise the API over HTTPS with two accounts.
-Native mobile builds and the administration interface are pending.
+Native mobile builds are pending. Manage the community through the [server dashboard](server/README.md).
 
 See [Repository Guidelines](AGENTS.md) for contribution guidance.

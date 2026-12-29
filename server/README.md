@@ -44,3 +44,16 @@ Back up the `photos` and `database` volumes with the services stopped, plus the 
 Restore both volumes from the same snapshot with the same PostgreSQL major version.
 Check available space on the Docker data filesystem. Keep encrypted backups on a separate device.
 `docker compose down` keeps volumes. Adding `--volumes` destroys stored data.
+
+## Browser administration
+
+Generate an independent random key with `openssl rand -hex 32`. Put it in `ADMIN_TOKEN` in the private
+`.env` file for Compose or export it for a local process. Open `/admin` over HTTPS. The proxy must preserve the
+original Host header. A missing key or a key shorter than 32 characters disables administration. Signing in
+replaces the previous browser session. Sessions end at logout, on restart or after one hour.
+
+Use the dashboard to create accounts, reset passwords, suspend members, review recent photos and edit settings.
+Suspension and password resets invalidate existing sessions. New schedule settings apply from tomorrow.
+Retention is unlimited by default. A positive duration permanently removes past posts and their files after
+that many 24-hour periods from the prompt. Active posts survive until the next prompt. Cleanup runs every minute.
+The dashboard includes a local copy of HTMX 2.0.11 under the Zero-Clause BSD license.

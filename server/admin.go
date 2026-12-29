@@ -1,0 +1,280 @@
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"embed"
+	"errors"
+	"fmt"
+	"html/template"
+	"io/fs"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"golang.org/x/crypto/bcrypt"
+)
+
+//go:embed admin
+var assets embed.FS
+
+var dashboard = template.Must(template.ParseFS(assets, "admin/index.html"))
+
+type adminSession struct {
+	mu     sync.Mutex
+	token  string
+	expiry time.Time
+}
+
+const adminCookie = "__Host-byos-admin"
+
+func (a *adminSession) authenticated(r *http.Request) bool {
+	cookie, err := r.Cookie(adminCookie)
+	if err != nil {
+		return false
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return time.Now().Before(a.expiry) && subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(a.token)) == 1
+}
+
+func (a *adminSession) change(w http.ResponseWriter, signIn bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	age := -1
+	if signIn {
+		age = 3600
+	}
+	a.token = rand.Text() + rand.Text()
+	a.expiry = time.Now().Add(time.Duration(age) * time.Second)
+	http.SetCookie(w, &http.Cookie{Name: adminCookie, Value: a.token, MaxAge: age, Secure: true, HttpOnly: true, Path: "/", SameSite: http.SameSiteStrictMode})
+}
+
+func (s *server) mountAdmin(mux *http.ServeMux) {
+	secret := os.Getenv("ADMIN_TOKEN")
+	if len(secret) < 32 {
+		return
+	}
+	admin := &adminSession{}
+	for _, name := range []string{"style.css", "htmx.min.js"} {
+		mux.HandleFunc("GET /admin/"+name, func(w http.ResponseWriter, r *http.Request) {
+			http.ServeFileFS(w, r, assets, "admin/"+name)
+		})
+	}
+	mux.HandleFunc("GET /admin/photos/{id}/{camera}", s.handle(func(w http.ResponseWriter, r *http.Request, _ string) error {
+		if !admin.authenticated(r) {
+			return status(401)
+		}
+		var id string
+		err := s.db.QueryRow(r.Context(), "SELECT id::text FROM posts WHERE id::text=$1", r.PathValue("id")).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return status(404)
+		}
+		if err != nil {
+			return err
+		}
+		return s.sendPhoto(w, id, r.PathValue("camera"))
+	}, false))
+	mux.Handle("/admin", http.NewCrossOriginProtection().Handler(s.handle(func(w http.ResponseWriter, r *http.Request, _ string) error {
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'")
+		w.Header().Set("Referrer-Policy", "same-origin")
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		authenticated := admin.authenticated(r)
+		switch r.Method {
+		case "GET":
+			if !authenticated {
+				return dashboard.Execute(w, nil)
+			}
+			return s.renderAdmin(w, r)
+		case "POST":
+			if r.Header.Get("Origin") != "https://"+r.Host {
+				return status(403)
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, 8192)
+			if err := r.ParseForm(); err != nil {
+				return status(400)
+			}
+			action := r.PostForm.Get("action")
+			switch {
+			case action == "login":
+				if subtle.ConstantTimeCompare(digest(secret), digest(r.PostForm.Get("token"))) != 1 {
+					w.WriteHeader(401)
+					return dashboard.Execute(w, adminPage{Error: "The administration key was rejected."})
+				}
+				admin.change(w, true)
+			case !authenticated:
+				return status(401)
+			case action == "logout":
+				admin.change(w, false)
+			default:
+				if err := s.changeCommunity(r, action); err != nil {
+					return err
+				}
+			}
+			http.Redirect(w, r, "/admin", http.StatusSeeOther)
+			return nil
+		default:
+			return status(405)
+		}
+	}, false)))
+}
+
+type adminMember struct {
+	Name      string
+	Suspended bool
+	Count     int
+}
+type communitySettings struct {
+	FriendsOnly                   bool
+	Timezone                      string
+	Start, End, Window, Retention int
+}
+type adminPage struct {
+	SignedIn bool
+	Error    string
+	Members  []adminMember
+	Posts    []Post
+	Count    int
+	Storage  string
+	Settings communitySettings
+}
+
+func (s *server) renderAdmin(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	page := adminPage{SignedIn: true}
+	cfg := &page.Settings
+	err := s.db.QueryRow(ctx, `SELECT friends_only,timezone,start_hour,end_hour,window_seconds,retention_days,
+ (SELECT count(*) FROM posts) FROM settings`).Scan(&cfg.FriendsOnly, &cfg.Timezone, &cfg.Start, &cfg.End, &cfg.Window, &cfg.Retention, &page.Count)
+	if err != nil {
+		return err
+	}
+	members, err := s.db.Query(ctx, `SELECT name,suspended,count(p.id) FROM members LEFT JOIN posts p ON p.author=name GROUP BY name ORDER BY name`)
+	if err != nil {
+		return err
+	}
+	page.Members, err = pgx.CollectRows(members, pgx.RowToStructByPos[adminMember])
+	if err != nil {
+		return err
+	}
+	posts, err := s.db.Query(ctx, `SELECT id::text,author,late FROM posts ORDER BY prompt DESC,author LIMIT 50`)
+	if err != nil {
+		return err
+	}
+	page.Posts, err = pgx.CollectRows(posts, pgx.RowToStructByPos[Post])
+	if err != nil {
+		return err
+	}
+	var size int64
+	err = filepath.WalkDir(s.media, func(path string, d fs.DirEntry, err error) error {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if d.Type().IsRegular() {
+			info, err := d.Info()
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			size += info.Size()
+		}
+		return ctx.Err()
+	})
+	if err != nil {
+		return err
+	}
+	page.Storage = fmt.Sprintf("%.1f MiB", float64(size)/(1<<20))
+	return dashboard.Execute(w, page)
+}
+
+func (s *server) changeCommunity(r *http.Request, action string) error {
+	ctx := r.Context()
+	form := r.PostForm
+	name := form.Get("name")
+	switch action {
+	case "suspend", "restore":
+		_, err := s.db.Exec(ctx, "UPDATE members SET suspended=$1 WHERE name=$2", action == "suspend", name)
+		return err
+	case "create", "reset":
+		password := form.Get("password")
+		if !username.MatchString(name) || len(password) < 12 || len(password) > 72 {
+			return status(400)
+		}
+		hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+		if err != nil {
+			return err
+		}
+		if action == "create" {
+			tag, err := s.db.Exec(ctx, "INSERT INTO members(name,password_hash) VALUES ($1,$2) ON CONFLICT DO NOTHING", name, string(hash))
+			if err == nil && tag.RowsAffected() == 0 {
+				return status(409)
+			}
+			return err
+		}
+		_, err = s.db.Exec(ctx, `WITH changed AS (UPDATE members SET password_hash=$2 WHERE name=$1 RETURNING name)
+  DELETE FROM sessions USING changed WHERE member=changed.name`, name, string(hash))
+		return err
+	case "delete":
+		var id string
+		err := s.db.QueryRow(ctx, "DELETE FROM posts WHERE id::text=$1 RETURNING id::text", form.Get("id")).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return status(404)
+		}
+		if err != nil {
+			return err
+		}
+		return s.remove(ctx, id)
+	case "settings":
+		return s.saveSettings(ctx, form.Get)
+	default:
+		return status(400)
+	}
+}
+
+func (s *server) saveSettings(ctx context.Context, get func(string) string) error {
+	var c communitySettings
+	c.FriendsOnly = get("visibility") == "friends"
+	c.Timezone = get("timezone")
+	for key, dst := range map[string]*int{"start": &c.Start, "end": &c.End, "window": &c.Window, "retention": &c.Retention} {
+		n, err := strconv.ParseInt(get(key), 10, 32)
+		if err != nil {
+			return status(400)
+		}
+		*dst = int(n)
+	}
+	if c.Start < 0 || c.End > 24 || c.Start >= c.End || c.Window < 1 || c.Window > 86400 || c.Retention < 0 ||
+		(!c.FriendsOnly && get("visibility") != "everyone") {
+		return status(400)
+	}
+	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		var reschedule bool
+		err := tx.QueryRow(ctx, `SELECT (timezone,start_hour,end_hour,window_seconds) IS DISTINCT FROM
+  ($1::text,$2::integer,$3::integer,$4::integer) FROM settings
+  WHERE EXISTS (SELECT FROM pg_timezone_names WHERE name=$1) FOR UPDATE`, c.Timezone, c.Start, c.End, c.Window).Scan(&reschedule)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return status(400)
+		}
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `UPDATE settings SET friends_only=$1,timezone=$2,start_hour=$3,end_hour=$4,
+  window_seconds=$5,retention_days=$6`, c.FriendsOnly, c.Timezone, c.Start, c.End, c.Window, c.Retention)
+		if err != nil || !reschedule {
+			return err
+		}
+		_, err = tx.Exec(ctx, `DELETE FROM prompts WHERE day>($1::timestamptz AT TIME ZONE $2)::date AND start_at>$3`, s.now(), c.Timezone, s.now().Unix())
+		if err != nil {
+			return err
+		}
+		return s.scheduleDays(ctx, tx)
+	})
+}
