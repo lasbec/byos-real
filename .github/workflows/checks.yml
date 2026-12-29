@@ -27,6 +27,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
+      - run: ./design/fonts.sh
       - run: make test
       - uses: actions/setup-node@v4
         if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
@@ -49,6 +50,7 @@ jobs:
         with:
           gradle-version: '8.14.3'
       - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"'
+      - run: ./design/fonts.sh
       - run: gradle -p app/android assembleDebug lintDebug
       - uses: actions/upload-artifact@v4
         with:
