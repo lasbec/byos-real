@@ -13,6 +13,14 @@ import kotlin.test.assertNull
 
 class ByosClientTest {
     @Test
+    fun parsesInvitationWithoutSendingItToAnotherServer() {
+        val link = "https://join.test:8443/join#one_time-code"
+        assertEquals(Invitation("https://join.test:8443", "one_time-code"), Invitation.parse(link))
+        assertFailsWith<IllegalArgumentException> { Invitation.parse("http://one.test/join#code") }
+        assertFailsWith<IllegalArgumentException> { Invitation.parse("https://abc@one.test/join#code") }
+    }
+
+    @Test
     fun keepsOneSessionAndDropsStateOnRevocation() = runTest {
         var requests = 0
         val engine = MockEngine { request ->

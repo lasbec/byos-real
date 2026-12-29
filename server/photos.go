@@ -228,7 +228,7 @@ func (s *server) remove(ctx context.Context, id string) error {
 }
 
 func (s *server) cleanup(ctx context.Context) error {
-	if _, err := s.db.Exec(ctx, "DELETE FROM sessions WHERE expires<=now()"); err != nil {
+	if _, err := s.db.Exec(ctx, "DELETE FROM sessions WHERE expires<=now(); DELETE FROM invitations WHERE expires<=now()"); err != nil {
 		return err
 	}
 	if _, err := s.db.Exec(ctx, `DELETE FROM posts USING settings

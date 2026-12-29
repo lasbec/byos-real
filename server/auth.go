@@ -20,6 +20,8 @@ func (s status) Error() string { return http.StatusText(int(s)) }
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
 	s.mountAdmin(mux)
+	mux.HandleFunc("GET /api/v1/server", s.handle(s.info, false))
+	mux.HandleFunc("POST /api/v1/registrations", s.handle(s.register, false))
 	mux.HandleFunc("GET /api/v1/friends", s.handle(s.friends, true))
 	mux.HandleFunc("PUT /api/v1/friends/{username}", s.handle(s.approve, true))
 	mux.HandleFunc("DELETE /api/v1/friends/{username}", s.handle(s.removeFriend, true))
@@ -77,7 +79,7 @@ func (s *server) authenticate(r *http.Request) (string, error) {
 	}
 	var member string
 	err := s.db.QueryRow(r.Context(), `SELECT name FROM sessions JOIN members ON name=member
- WHERE digest=$1 AND expires>now() AND NOT suspended`, digest(token)).Scan(&member)
+ WHERE digest=$1 AND expires>now() AND NOT suspended AND NOT pending`, digest(token)).Scan(&member)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", status(401)
 	}
@@ -91,7 +93,7 @@ func (s *server) signIn(w http.ResponseWriter, r *http.Request, _ string) error 
 	}
 	var hash string
 	ctx := r.Context()
-	err := s.db.QueryRow(ctx, "SELECT password_hash FROM members WHERE name=$1 AND NOT suspended", credentials.Username).Scan(&hash)
+	err := s.db.QueryRow(ctx, "SELECT password_hash FROM members WHERE name=$1 AND NOT suspended AND NOT pending", credentials.Username).Scan(&hash)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return status(401)
 	}
@@ -103,7 +105,7 @@ func (s *server) signIn(w http.ResponseWriter, r *http.Request, _ string) error 
 	}
 	token := rand.Text() + rand.Text()
 	tag, err := s.db.Exec(ctx, `INSERT INTO sessions(digest,member)
- SELECT $1,name FROM members WHERE name=$2 AND password_hash=$3 AND NOT suspended FOR UPDATE`, digest(token), credentials.Username, hash)
+ SELECT $1,name FROM members WHERE name=$2 AND password_hash=$3 AND NOT suspended AND NOT pending FOR UPDATE`, digest(token), credentials.Username, hash)
 	if err != nil {
 		return err
 	}

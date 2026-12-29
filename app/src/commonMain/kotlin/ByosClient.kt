@@ -39,6 +39,33 @@ data class Updates(
 )
 
 @Serializable
+data class ServerInfo(val registration: String)
+
+@Serializable
+private data class Registration(val username: String, val password: String, val invitation: String)
+
+enum class RegistrationResult { CREATED, PENDING }
+
+data class Invitation(val server: String, val code: String) {
+    companion object {
+        fun parse(link: String): Invitation {
+            val url = Url(link)
+            require(url.encodedPath == "/join" && url.parameters.isEmpty())
+            require(Regex("[A-Za-z0-9_-]{1,128}").matches(url.fragment))
+            return Invitation(origin(link.substringBefore("#").removeSuffix("/join")), url.fragment)
+        }
+    }
+}
+
+private fun origin(server: String): String {
+    val url = Url(server)
+    require(url.protocol == URLProtocol.HTTPS && server.startsWith("https://", ignoreCase = true))
+    require(url.host.isNotEmpty() && url.user == null && url.password == null)
+    require(url.encodedPath in listOf("", "/") && url.parameters.isEmpty() && url.fragment.isEmpty())
+    return url.toString().trimEnd('/')
+}
+
+@Serializable
 private data class Credentials(val username: String, val password: String)
 
 @Serializable
@@ -64,13 +91,27 @@ class ByosClient(engine: HttpClientEngine) : AutoCloseable {
     var updates: Updates? = null
         private set
 
+    suspend fun serverInfo(server: String): ServerInfo = lock.withLock {
+        check(session == null)
+        val response = send("server", endpoint = origin(server) + "/api/v1")
+        json.decodeFromString<ServerInfo>(response.bodyAsText())
+    }
+
+    suspend fun register(
+        server: String,
+        username: String,
+        password: String,
+        invitation: String = "",
+    ): RegistrationResult = lock.withLock {
+        check(session == null)
+        val body = json.encodeToString(Registration(username, password, invitation))
+        val response = send("registrations", HttpMethod.Post, body, origin(server) + "/api/v1")
+        if (response.status.value == 202) RegistrationResult.PENDING else RegistrationResult.CREATED
+    }
+
     suspend fun signIn(server: String, username: String, password: String): Updates = lock.withLock {
         check(session == null) { "Sign out before switching servers" }
-        val url = Url(server)
-        require(url.protocol == URLProtocol.HTTPS && server.startsWith("https://", ignoreCase = true))
-        require(url.host.isNotEmpty() && url.user == null && url.password == null)
-        require(url.encodedPath in listOf("", "/") && url.parameters.isEmpty() && url.fragment.isEmpty())
-        base = url.toString().trimEnd('/') + "/api/v1"
+        base = origin(server) + "/api/v1"
         try {
             val response = send("session", HttpMethod.Post, json.encodeToString(Credentials(username, password)))
             session = json.decodeFromString<Session>(response.bodyAsText())
@@ -138,8 +179,13 @@ class ByosClient(engine: HttpClientEngine) : AutoCloseable {
         return json.decodeFromString<Updates>(response.bodyAsText()).also { updates = it }
     }
 
-    private suspend fun send(path: String, method: HttpMethod = HttpMethod.Get, payload: Any? = null): HttpResponse {
-        val response = http.request("${checkNotNull(base)}/$path") {
+    private suspend fun send(
+        path: String,
+        method: HttpMethod = HttpMethod.Get,
+        payload: Any? = null,
+        endpoint: String = checkNotNull(base),
+    ): HttpResponse {
+        val response = http.request("$endpoint/$path") {
             this.method = method
             session?.let { bearerAuth(it.token) }
             if (payload is String) contentType(ContentType.Application.Json)

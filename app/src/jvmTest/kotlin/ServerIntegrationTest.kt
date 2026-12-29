@@ -25,6 +25,10 @@ class ServerIntegrationTest {
         try {
             ByosClient(engine).use { alice ->
                 ByosClient(engine).use { bob ->
+                    assertEquals("invite", alice.serverInfo(server).registration)
+                    assertEquals(403, assertFailsWith<ApiError> {
+                        alice.register(server, "mallory", password, "invalid")
+                    }.status)
                     val first = alice.signIn(server, "alice", password)
                     assertFalse(first.unlocked)
                     assertEquals(30, first.upcoming.size)

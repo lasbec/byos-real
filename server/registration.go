@@ -1,0 +1,65 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+
+	"github.com/jackc/pgx/v5"
+	"golang.org/x/crypto/bcrypt"
+)
+
+func (s *server) info(w http.ResponseWriter, r *http.Request, _ string) error {
+	var policy string
+	if err := s.db.QueryRow(r.Context(), "SELECT registration FROM settings").Scan(&policy); err != nil {
+		return err
+	}
+	return respond(w, 200, map[string]string{"registration": policy})
+}
+
+func (s *server) register(w http.ResponseWriter, r *http.Request, _ string) error {
+	var input struct{ Username, Password, Invitation string }
+	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&input)
+	if err != nil || !username.MatchString(input.Username) || len(input.Password) < 12 || len(input.Password) > 72 {
+		return status(400)
+	}
+	ctx := r.Context()
+	response := 201
+	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		var policy string
+		if err := tx.QueryRow(ctx, "SELECT registration FROM settings FOR SHARE").Scan(&policy); err != nil {
+			return err
+		}
+		switch policy {
+		case "invite":
+			tag, err := tx.Exec(ctx, "DELETE FROM invitations WHERE code=$1 AND expires>now()", input.Invitation)
+			if err != nil {
+				return err
+			}
+			if tag.RowsAffected() != 1 {
+				return status(403)
+			}
+		case "approval":
+			response = 202
+		case "open":
+		default:
+			return status(403)
+		}
+		hash, err := bcrypt.GenerateFromPassword([]byte(input.Password), bcrypt.DefaultCost)
+		if err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, "INSERT INTO members(name,password_hash,pending) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", input.Username, string(hash), response == 202)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() != 1 {
+			return status(409)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	w.WriteHeader(response)
+	return nil
+}

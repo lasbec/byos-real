@@ -8,6 +8,45 @@ servers:
 security:
   - session: []
 paths:
+  /server:
+    get:
+      operationId: serverInfo
+      summary: Check the configured server before submitting credentials
+      security: []
+      responses:
+        '200':
+          description: Current registration policy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [registration]
+                properties:
+                  registration: {type: string, enum: [invite, open, approval, closed]}
+        default: {$ref: '#/components/responses/Failure'}
+  /registrations:
+    post:
+      operationId: register
+      summary: Request a local account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string, pattern: '^[a-zA-Z0-9_-]{1,40}$'}
+                password: {type: string, format: password, description: 12 to 72 UTF-8 bytes}
+                invitation: {type: string, description: Single-use code required on invite-only servers}
+      responses:
+        '201': {description: Account created. Sign in separately.}
+        '202': {description: Awaiting administrator approval}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '403': {description: Closed registration or invalid invitation}
+        '409': {description: Username unavailable}
+        default: {$ref: '#/components/responses/Failure'}
   /session:
     post:
       operationId: signIn

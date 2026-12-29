@@ -130,34 +130,54 @@ type adminMember struct {
 	Count     int
 }
 type communitySettings struct {
+	Registration                  string
 	FriendsOnly                   bool
 	Timezone                      string
 	Start, End, Window, Retention int
 }
 type adminPage struct {
-	SignedIn bool
-	Error    string
-	Members  []adminMember
-	Posts    []Post
-	Count    int
-	Storage  string
-	Settings communitySettings
+	SignedIn    bool
+	Host        string
+	Invitations []string
+	Pending     []string
+	Error       string
+	Members     []adminMember
+	Posts       []Post
+	Count       int
+	Storage     string
+	Settings    communitySettings
 }
 
 func (s *server) renderAdmin(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
-	page := adminPage{SignedIn: true}
+	page := adminPage{SignedIn: true, Host: r.Host}
 	cfg := &page.Settings
-	err := s.db.QueryRow(ctx, `SELECT friends_only,timezone,start_hour,end_hour,window_seconds,retention_days,
- (SELECT count(*) FROM posts) FROM settings`).Scan(&cfg.FriendsOnly, &cfg.Timezone, &cfg.Start, &cfg.End, &cfg.Window, &cfg.Retention, &page.Count)
+	err := s.db.QueryRow(ctx, `SELECT registration,friends_only,timezone,start_hour,end_hour,window_seconds,retention_days,
+ (SELECT count(*) FROM posts) FROM settings`).Scan(&cfg.Registration, &cfg.FriendsOnly, &cfg.Timezone, &cfg.Start, &cfg.End, &cfg.Window, &cfg.Retention, &page.Count)
 	if err != nil {
 		return err
 	}
-	members, err := s.db.Query(ctx, `SELECT name,suspended,count(p.id) FROM members LEFT JOIN posts p ON p.author=name GROUP BY name ORDER BY name`)
+	members, err := s.db.Query(ctx, `SELECT name,suspended,count(p.id) FROM members LEFT JOIN posts p ON p.author=name WHERE NOT pending GROUP BY name ORDER BY name`)
 	if err != nil {
 		return err
 	}
 	page.Members, err = pgx.CollectRows(members, pgx.RowToStructByPos[adminMember])
+	if err != nil {
+		return err
+	}
+	invites, err := s.db.Query(ctx, "SELECT code FROM invitations WHERE expires>now() ORDER BY expires DESC")
+	if err != nil {
+		return err
+	}
+	page.Invitations, err = pgx.CollectRows(invites, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	pending, err := s.db.Query(ctx, "SELECT name FROM members WHERE pending ORDER BY name")
+	if err != nil {
+		return err
+	}
+	page.Pending, err = pgx.CollectRows(pending, pgx.RowTo[string])
 	if err != nil {
 		return err
 	}
@@ -201,6 +221,18 @@ func (s *server) changeCommunity(r *http.Request, action string) error {
 	form := r.PostForm
 	name := form.Get("name")
 	switch action {
+	case "invite":
+		_, err := s.db.Exec(ctx, "INSERT INTO invitations(code) VALUES ($1)", rand.Text())
+		return err
+	case "revoke":
+		_, err := s.db.Exec(ctx, "DELETE FROM invitations WHERE code=$1", form.Get("code"))
+		return err
+	case "accept":
+		_, err := s.db.Exec(ctx, "UPDATE members SET pending=false WHERE name=$1 AND pending", name)
+		return err
+	case "decline":
+		_, err := s.db.Exec(ctx, "DELETE FROM members WHERE name=$1 AND pending", name)
+		return err
 	case "suspend", "restore":
 		_, err := s.db.Exec(ctx, "UPDATE members SET suspended=$1 WHERE name=$2", action == "suspend", name)
 		return err
@@ -244,6 +276,12 @@ func (s *server) saveSettings(ctx context.Context, get func(string) string) erro
 	var c communitySettings
 	c.FriendsOnly = get("visibility") == "friends"
 	c.Timezone = get("timezone")
+	c.Registration = get("registration")
+	switch c.Registration {
+	case "open", "approval", "invite", "closed":
+	default:
+		return status(400)
+	}
 	for key, dst := range map[string]*int{"start": &c.Start, "end": &c.End, "window": &c.Window, "retention": &c.Retention} {
 		n, err := strconv.ParseInt(get(key), 10, 32)
 		if err != nil {
@@ -267,7 +305,7 @@ func (s *server) saveSettings(ctx context.Context, get func(string) string) erro
 			return err
 		}
 		_, err = tx.Exec(ctx, `UPDATE settings SET friends_only=$1,timezone=$2,start_hour=$3,end_hour=$4,
-  window_seconds=$5,retention_days=$6`, c.FriendsOnly, c.Timezone, c.Start, c.End, c.Window, c.Retention)
+  window_seconds=$5,retention_days=$6,registration=$7`, c.FriendsOnly, c.Timezone, c.Start, c.End, c.Window, c.Retention, c.Registration)
 		if err != nil || !reschedule {
 			return err
 		}

@@ -5,6 +5,12 @@
 Use one server at a time. Discard local credentials, photos and reminders on logout or HTTP 401.
 Suspending an account permanently invalidates its current sessions. Unsuspending requires a new sign-in.
 
+Check `server` before registration. Usernames are case-sensitive. Invitation links and QR codes encode
+`https://host[:port]/join#code`. The fragment holds the URL-safe invitation code. Show the origin to the user
+for confirmation and send the code only in the registration body. Successful registration consumes the code.
+With `approval`, wait for the operator to accept the account before signing in. With `closed`, only operators
+can create accounts.
+
 Fetch `updates` at sign-in, on launch and on every refresh, even while the feed is locked. Replace the local
 schedule with the returned snapshot. All times are Unix seconds in UTC. The latest started prompt stays active
 until the next starts. Upload for the displayed prompt only. The server marks a post late if it receives the

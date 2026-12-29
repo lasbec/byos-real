@@ -44,7 +44,7 @@ func (s *server) approve(w http.ResponseWriter, r *http.Request, member string) 
 	}
 	tag, err := s.db.Exec(r.Context(), `
  INSERT INTO approvals(member,friend)
- SELECT $1,name FROM members WHERE name=$2 AND NOT suspended
+ SELECT $1,name FROM members WHERE name=$2 AND NOT suspended AND NOT pending
  ON CONFLICT(member,friend) DO UPDATE SET friend=excluded.friend`, member, friend)
 	if err != nil {
 		return err

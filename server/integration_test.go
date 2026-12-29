@@ -91,6 +91,24 @@ func TestPrivateFeed(t *testing.T) {
 		call("", "POST", "session", "application/json", bytes.NewBufferString(fmt.Sprintf(`{"username":"%s","password":"test password"}`, name)), 200, &result)
 		return result.Token
 	}
+	register := func(name, code string, want int) {
+		t.Helper()
+		body := fmt.Sprintf(`{"username":"%s","password":"test password","invitation":"%s"}`, name, code)
+		call("", "POST", "registrations", "application/json", bytes.NewBufferString(body), want, nil)
+	}
+	exec("INSERT INTO invitations(code) VALUES ('only-once')")
+	register("alice", "only-once", 409)
+	register("carol", "only-once", 201)
+	register("dave", "only-once", 403)
+	exec("UPDATE settings SET registration='closed'")
+	register("dave", "", 403)
+	exec("UPDATE settings SET registration='approval'")
+	register("dave", "", 202)
+	call("", "POST", "session", "application/json", bytes.NewBufferString(`{"username":"dave","password":"test password"}`), 401, nil)
+	exec("UPDATE members SET pending=false WHERE name='dave'")
+	login("dave")
+	exec("UPDATE settings SET registration='open'")
+	register("erin", "", 201)
 	alice, bob := login("alice"), login("bob")
 	feed := func(token string, count int) Updates {
 		t.Helper()

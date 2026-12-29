@@ -53,6 +53,30 @@
           </form>
         </details>
       </section>
+      <section id="access">
+        <h2>Registration</h2>
+        {{range .Pending}}
+        <form class="row" method="post">
+          <input type="hidden" name="name" value="{{.}}">
+          <span class="name">{{.}}</span>
+          <div class="buttons">
+            <button name="action" value="accept">Approve</button>
+            <button class="quiet" name="action" value="decline">Decline</button>
+          </div>
+        </form>
+        {{end}}
+        {{if eq .Settings.Registration "invite"}}
+        <p>Each invitation works once and expires in seven days.</p>
+        <form class="stack" method="post"><button name="action" value="invite">New invitation</button></form>
+        {{else}}<p>New accounts follow the registration policy in server settings.</p>{{end}}
+        {{range .Invitations}}
+        <form class="row" method="post">
+          <input type="hidden" name="code" value="{{.}}">
+          <label>Invitation link<input readonly value="https://{{$.Host}}/join#{{.}}"></label>
+          <button class="quiet" name="action" value="revoke">Revoke</button>
+        </form>
+        {{end}}
+      </section>
       <section id="posts">
         <h2>Recent photos</h2>
         <p>Review the latest 50 posts. Deleting a post removes both photos permanently.</p>
@@ -74,6 +98,14 @@
       <h2>Server settings</h2>
       <form method="post" class="stack">
         {{with .Settings}}
+        <label>Registration policy
+          <select name="registration">
+            <option value="invite" {{if eq .Registration "invite"}}selected{{end}}>Invitation only</option>
+            <option value="approval" {{if eq .Registration "approval"}}selected{{end}}>Administrator approval</option>
+            <option value="open" {{if eq .Registration "open"}}selected{{end}}>Open</option>
+            <option value="closed" {{if eq .Registration "closed"}}selected{{end}}>Created by administrators</option>
+          </select>
+        </label>
         <label>Feed visibility
           <select name="visibility">
             <option value="friends" {{if .FriendsOnly}}selected{{end}}>Friends only</option>

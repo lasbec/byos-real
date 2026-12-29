@@ -1,5 +1,6 @@
 CREATE TABLE IF NOT EXISTS settings (
     singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+    registration text NOT NULL DEFAULT 'invite' CHECK (registration IN ('invite','open','approval','closed')),
     friends_only boolean NOT NULL,
     retention_days integer NOT NULL DEFAULT 0 CHECK (retention_days >= 0),
     timezone text NOT NULL,
@@ -11,7 +12,13 @@ CREATE TABLE IF NOT EXISTS settings (
 CREATE TABLE IF NOT EXISTS members (
     name text PRIMARY KEY,
     password_hash text NOT NULL,
+    pending boolean NOT NULL DEFAULT false,
     suspended boolean NOT NULL DEFAULT false
+);
+
+CREATE TABLE IF NOT EXISTS invitations (
+    code text PRIMARY KEY,
+    expires timestamptz NOT NULL DEFAULT now() + interval '7 days'
 );
 
 CREATE TABLE IF NOT EXISTS sessions (
