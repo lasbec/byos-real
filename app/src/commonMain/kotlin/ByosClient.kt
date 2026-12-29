@@ -96,7 +96,10 @@ data class Relationship(val username: String, val state: String)
 data class Memory(val start: Long, val post: Post)
 
 @Serializable
-data class Reply(val id: String, val author: String, val text: String)
+data class RealMoji(val slot: Int, val emoji: String, val selfie: String = "")
+
+@Serializable
+data class Reply(val id: String, val author: String, val text: String, val realMoji: RealMoji? = null)
 
 @Serializable
 private data class Comment(val text: String)
@@ -266,10 +269,33 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
         json.decodeFromString<Reply>(response.bodyAsText())
     }
 
-    suspend fun react(id: String, jpeg: ByteArray): Reply = lock.withLock {
+    suspend fun realMojis(): List<RealMoji> = lock.withLock {
+        json.decodeFromString<List<RealMoji>>(send("realmojis").bodyAsText())
+    }
+
+    suspend fun selfie(slot: Int): ByteArray = lock.withLock {
+        send("realmojis/$slot").body<ByteArray>()
+    }
+
+    suspend fun saveSelfie(slot: Int, jpeg: ByteArray): Unit = lock.withLock {
+        send("realmojis/$slot", HttpMethod.Put, reactionBody(jpeg))
+    }
+
+    suspend fun removeSelfie(slot: Int): Unit = lock.withLock {
+        send("realmojis/$slot", HttpMethod.Delete)
+    }
+
+    suspend fun setRealMoji(id: String, slot: Int): Unit = lock.withLock {
+        send("photos/${resourceId(id)}/realmoji/$slot", HttpMethod.Put)
+    }
+
+    private fun reactionBody(jpeg: ByteArray): MultiPartFormDataContent {
         val headers = Headers.build { append(HttpHeaders.ContentType, "image/jpeg") }
-        val body = MultiPartFormDataContent(formData { append("reaction", jpeg, headers) })
-        val response = send("photos/${resourceId(id)}/replies", HttpMethod.Post, body)
+        return MultiPartFormDataContent(formData { append("reaction", jpeg, headers) })
+    }
+
+    suspend fun react(id: String, jpeg: ByteArray): Reply = lock.withLock {
+        val response = send("photos/${resourceId(id)}/replies", HttpMethod.Post, reactionBody(jpeg))
         json.decodeFromString<Reply>(response.bodyAsText())
     }
 
