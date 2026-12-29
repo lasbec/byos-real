@@ -9,12 +9,46 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
 class ServerIntegrationTest {
+    @Test
+    fun restoresTheOriginalSessionBeforeSwitchingOrigins() = runBlocking {
+        val origin = requireNotNull(System.getenv("BYOS_TEST_SERVER"))
+        val other = origin.replace("127.0.0.1", "localhost")
+        val password = requireNotNull(System.getenv("BYOS_TEST_PASSWORD"))
+        val storage = object : SessionStorage {
+            var value: SavedSession? = null
+            override fun load() = value
+            override fun save(session: SavedSession?) { value = session }
+        }
+        val engine = OkHttp.create()
+        try {
+            ByosClient(engine, storage).use { it.signIn(origin, "alice", password) }
+            val saved = assertNotNull(storage.load())
+            assertEquals(origin, saved.address)
+            ByosClient(engine, storage).use { client ->
+                client.resume(saved)
+                assertFailsWith<IllegalStateException> { client.serverInfo(other) }
+                assertFailsWith<IllegalStateException> { client.signIn(other, "bob", password) }
+                client.signOut()
+                assertNull(storage.load())
+                assertEquals(401, assertFailsWith<ApiError> { client.resume(saved) }.status)
+                client.signIn(other, "bob", password)
+                assertEquals(other, storage.load()?.address)
+                assertEquals("bob", storage.load()?.username)
+                client.signOut()
+                assertNull(storage.load())
+            }
+        } finally {
+            engine.close()
+        }
+    }
+
     @Test
     fun twoMembersExchangePhotos() = runBlocking {
         val server = requireNotNull(System.getenv("BYOS_TEST_SERVER"))

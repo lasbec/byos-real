@@ -19,6 +19,7 @@ class SessionStorageTest {
             override fun load() = value
             override fun save(session: SavedSession?) { value = session }
         }
+        var offline = false
         var invalid = false
         val engine = MockEngine { request ->
             assertEquals("home.test", request.url.host)
@@ -26,13 +27,19 @@ class SessionStorageTest {
                 respond("""{"token":"bound"}""")
             } else {
                 assertEquals("Bearer bound", request.headers[HttpHeaders.Authorization])
-                if (invalid) respond("", HttpStatusCode.Unauthorized)
+                if (offline) respond("", HttpStatusCode.ServiceUnavailable)
+                else if (invalid) respond("", HttpStatusCode.Unauthorized)
                 else respond("""{"current":{"start":1,"deadline":2},"upcoming":[],"unlocked":false,"posts":[]}""")
             }
         }
         ByosClient(engine, storage).use { it.signIn("https://home.test", "alice", "password") }
         val saved = assertNotNull(storage.load())
         ByosClient(engine, storage).use {
+            offline = true
+            assertEquals(503, assertFailsWith<ApiError> { it.resume(saved) }.status)
+            assertNull(it.updates)
+            assertEquals(saved, storage.load())
+            offline = false
             it.resume(saved)
             assertFailsWith<IllegalStateException> { it.signIn("https://other.test", "bob", "password") }
             invalid = true
