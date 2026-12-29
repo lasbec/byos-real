@@ -51,7 +51,7 @@ func (s *server) updates(w http.ResponseWriter, r *http.Request, member string) 
 	if err != nil {
 		return err
 	}
-	rows, err = s.db.Query(ctx, `SELECT id::text,author,late FROM visible_posts($1,$2,$3) WHERE prompt=$2 ORDER BY author`, member, current.Start, s.friendsOnly)
+	rows, err = s.db.Query(ctx, `SELECT id::text,author,late FROM visible_posts($1,$2) WHERE prompt=$2 ORDER BY author`, member, current.Start)
 	if err != nil {
 		return err
 	}

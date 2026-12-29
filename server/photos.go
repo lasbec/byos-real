@@ -167,7 +167,7 @@ func (s *server) photo(w http.ResponseWriter, r *http.Request, member string) er
 		return err
 	}
 	var id string
-	err = s.db.QueryRow(ctx, "SELECT id::text FROM visible_posts($1,$2,$3) WHERE id::text=$4", member, current.Start, s.friendsOnly, r.PathValue("id")).Scan(&id)
+	err = s.db.QueryRow(ctx, "SELECT id::text FROM visible_posts($1,$2) WHERE id::text=$3", member, current.Start, r.PathValue("id")).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return status(404)
 	}

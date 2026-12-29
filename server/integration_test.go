@@ -53,8 +53,16 @@ func TestPrivateFeed(t *testing.T) {
 		t.Fatal(err)
 	}
 	exec("INSERT INTO members(name,password_hash) VALUES ('alice',$1),('bob',$1)", string(hash))
-	now := time.Now()
-	s := &server{db, t.TempDir(), true, func() time.Time { return now }, make(chan struct{}, 1)}
+	now := time.Date(2026, 1, 1, 22, 0, 0, 0, time.UTC)
+	s := &server{db, t.TempDir(), func() time.Time { return now }, make(chan struct{}, 1)}
+	t.Setenv("FRIENDS_ONLY", "true")
+	t.Setenv("START_HOUR", "9")
+	t.Setenv("END_HOUR", "21")
+	t.Setenv("WINDOW_SECONDS", "120")
+	t.Setenv("TIMEZONE", "UTC")
+	if err := s.initializeSettings(ctx); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.schedule(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +136,7 @@ func TestPrivateFeed(t *testing.T) {
 	call(bob, "DELETE", "photos/"+a.ID, "", nil, 404, nil)
 	exec("DELETE FROM approvals")
 	call(bob, "GET", photo, "", nil, 404, nil)
-	s.friendsOnly = false
+	exec("UPDATE settings SET friends_only=false")
 	call(bob, "GET", photo, "", nil, 200, nil)
 	call(bob, "DELETE", "photos/"+b.ID, "", nil, 204, nil)
 	if _, err := os.Stat(filepath.Join(s.media, b.ID)); !os.IsNotExist(err) {
@@ -138,6 +146,9 @@ func TestPrivateFeed(t *testing.T) {
 	call(bob, "GET", photo, "", nil, 404, nil)
 	upload(bob, 201)
 	now = time.Unix(u.Upcoming[0].Start, 0)
+	if err := s.schedule(ctx); err != nil {
+		t.Fatal(err)
+	}
 	feed(bob, 0)
 	upload(bob, 409)
 	call(bob, "GET", photo, "", nil, 404, nil)

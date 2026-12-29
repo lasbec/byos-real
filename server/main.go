@@ -4,11 +4,9 @@ import (
 	"bufio"
 	"context"
 	_ "embed"
-	"fmt"
 	"log"
 	"net/http"
 	"os"
-	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -19,11 +17,10 @@ import (
 var schema string
 
 type server struct {
-	db          *pgxpool.Pool
-	media       string
-	friendsOnly bool
-	now         func() time.Time
-	uploads     chan struct{}
+	db      *pgxpool.Pool
+	media   string
+	now     func() time.Time
+	uploads chan struct{}
 }
 
 func setting(key, fallback string) string {
@@ -63,9 +60,8 @@ func main() {
 		check(err)
 		return
 	}
-	friends, err := strconv.ParseBool(setting("FRIENDS_ONLY", "true"))
-	check(err)
-	s := &server{db, setting("MEDIA_DIR", "media"), friends, time.Now, make(chan struct{}, 3)}
+	s := &server{db: db, media: setting("MEDIA_DIR", "media"), now: time.Now, uploads: make(chan struct{}, 3)}
+	check(s.initializeSettings(ctx))
 	check(os.MkdirAll(s.media, 0700))
 	check(s.schedule(ctx))
 	go func() {
@@ -91,23 +87,4 @@ func main() {
 		check(srv.ListenAndServeTLS(cert, key))
 	}
 	check(srv.ListenAndServe())
-}
-
-func (s *server) schedule(ctx context.Context) error {
-	start, e1 := strconv.Atoi(setting("START_HOUR", "9"))
-	end, e2 := strconv.Atoi(setting("END_HOUR", "21"))
-	window, e3 := strconv.Atoi(setting("WINDOW_SECONDS", "120"))
-	if e1 != nil || e2 != nil || e3 != nil || start < 0 || end > 24 || start >= end || window < 1 {
-		return fmt.Errorf("invalid prompt settings")
-	}
-	_, err := s.db.Exec(ctx, `
- WITH days AS (
-   SELECT (now() AT TIME ZONE $1)::date + n AS day FROM generate_series(-1,30) n
- ), schedule AS MATERIALIZED (
-   SELECT day,extract(epoch FROM ((day + make_interval(hours => $2::int, secs => floor(random()*$3::int))) AT TIME ZONE $1))::bigint AS start_at FROM days
-   WHERE NOT EXISTS (SELECT FROM prompts WHERE prompts.day=days.day)
- )
- INSERT INTO prompts SELECT day,start_at,start_at+$4::bigint FROM schedule ON CONFLICT(day) DO NOTHING`,
-		setting("TIMEZONE", "UTC"), start, (end-start)*3600, window)
-	return err
 }

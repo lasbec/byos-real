@@ -1,3 +1,12 @@
+CREATE TABLE IF NOT EXISTS settings (
+    singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+    friends_only boolean NOT NULL,
+    timezone text NOT NULL,
+    start_hour integer NOT NULL CHECK (start_hour >= 0),
+    end_hour integer NOT NULL CHECK (end_hour <= 24 AND end_hour > start_hour),
+    window_seconds integer NOT NULL CHECK (window_seconds BETWEEN 1 AND 86400)
+);
+
 CREATE TABLE IF NOT EXISTS members (
     name text PRIMARY KEY,
     password_hash text NOT NULL,
@@ -45,14 +54,14 @@ CREATE TABLE IF NOT EXISTS pending_deletions (
     due_at timestamptz NOT NULL DEFAULT now() + interval '1 minute'
 );
 
-CREATE OR REPLACE FUNCTION visible_posts(viewer text, active bigint, friends_only boolean)
+CREATE OR REPLACE FUNCTION visible_posts(viewer text, active bigint)
 RETURNS SETOF posts LANGUAGE sql STABLE AS $$
     SELECT p.* FROM posts p JOIN members m ON m.name = p.author
     WHERE NOT m.suspended AND (
         p.author = viewer OR (
             p.prompt = active AND
             EXISTS (SELECT FROM posts WHERE author = viewer AND prompt = active) AND
-            (NOT friends_only OR (
+            (NOT (SELECT friends_only FROM settings) OR (
                 EXISTS (SELECT FROM approvals WHERE member = viewer AND friend = p.author) AND
                 EXISTS (SELECT FROM approvals WHERE member = p.author AND friend = viewer)
             ))
