@@ -444,6 +444,87 @@ paths:
         '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         default: {$ref: '#/components/responses/Failure'}
+  /realmojis:
+    get:
+      operationId: realMojis
+      summary: Get the five server slots and your current selfies in slot order
+      responses:
+        '200':
+          description: RealMoji slots
+          content:
+            application/json:
+              schema:
+                type: array
+                minItems: 5
+                maxItems: 5
+                items: {$ref: '#/components/schemas/RealMoji'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        default: {$ref: '#/components/responses/Failure'}
+  /realmojis/{slot}:
+    parameters:
+      - {$ref: '#/components/parameters/Slot'}
+    get:
+      operationId: selfie
+      summary: Download your own slot photo
+      responses:
+        '200':
+          description: Current selfie
+          content:
+            image/jpeg:
+              schema: {type: string, format: binary}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        default: {$ref: '#/components/responses/Failure'}
+    put:
+      operationId: saveSelfie
+      summary: Add or replace your own slot photo
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [reaction]
+              properties:
+                reaction: {type: string, format: binary}
+            encoding:
+              reaction: {contentType: image/jpeg}
+      responses:
+        '201':
+          description: New selfie version
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [selfie]
+                properties:
+                  selfie: {type: string, format: uuid}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '413': {description: Selfie exceeds the photo upload limits}
+        default: {$ref: '#/components/responses/Failure'}
+    delete:
+      operationId: removeSelfie
+      summary: Clear your own slot photo
+      responses:
+        '204': {description: Slot now uses its emoji}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        default: {$ref: '#/components/responses/Failure'}
+  /photos/{id}/realmoji/{slot}:
+    put:
+      operationId: setRealMoji
+      summary: Choose or replace your RealMoji on this post
+      parameters:
+        - {$ref: '#/components/parameters/PostId'}
+        - {$ref: '#/components/parameters/Slot'}
+      responses:
+        '204': {description: Reaction saved. Refresh replies.}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        default: {$ref: '#/components/responses/Failure'}
   /photos/{id}/replies:
     parameters:
       - {$ref: '#/components/parameters/PostId'}
@@ -500,7 +581,7 @@ paths:
         schema: {type: string, format: uuid}
     get:
       operationId: downloadReaction
-      summary: Download a visible photo reaction
+      summary: Download a visible photo reaction or current RealMoji selfie
       responses:
         '200':
           description: Reaction image
@@ -524,6 +605,11 @@ components:
       type: http
       scheme: bearer
   parameters:
+    Slot:
+      name: slot
+      in: path
+      required: true
+      schema: {type: integer, minimum: 1, maximum: 5}
     PostId:
       name: id
       in: path
@@ -541,13 +627,21 @@ components:
         bio: {type: string, maxLength: 300}
         firstCamera: {type: string, enum: [front, rear], default: front}
         shareLocality: {type: boolean, description: Required for edits. Returned to the owner only.}
+    RealMoji:
+      type: object
+      required: [slot, emoji]
+      properties:
+        slot: {type: integer, minimum: 1, maximum: 5}
+        emoji: {type: string}
+        selfie: {type: string, format: uuid, description: Current photo version. Omitted for an empty slot.}
     Reply:
       type: object
       required: [id, author, text]
       properties:
         id: {type: string, format: uuid}
         author: {type: string}
-        text: {type: string, description: Empty for a photo reaction}
+        text: {type: string, description: Empty for a photo reaction or RealMoji}
+        realMoji: {$ref: '#/components/schemas/RealMoji'}
     Prompt:
       type: object
       required: [start, deadline]

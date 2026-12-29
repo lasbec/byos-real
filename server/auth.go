@@ -24,6 +24,11 @@ func (s status) Error() string { return http.StatusText(int(s)) }
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
 	s.mountAdmin(mux)
+	mux.HandleFunc("GET /api/v1/realmojis", s.handle(s.realMojis, true))
+	mux.HandleFunc("GET /api/v1/realmojis/{slot}", s.handle(s.selfie, true))
+	mux.HandleFunc("PUT /api/v1/realmojis/{slot}", s.handle(s.selfie, true))
+	mux.HandleFunc("DELETE /api/v1/realmojis/{slot}", s.handle(s.selfie, true))
+	mux.HandleFunc("PUT /api/v1/photos/{id}/realmoji/{slot}", s.handle(s.setRealMoji, true))
 	mux.HandleFunc("GET /api/v1/invitations", s.handle(s.inviteAccess, true))
 	mux.HandleFunc("POST /api/v1/invitations", s.handle(s.createInvite, true))
 	mux.HandleFunc("DELETE /api/v1/invitations/{invitation}", s.handle(s.revokeInvite, true))

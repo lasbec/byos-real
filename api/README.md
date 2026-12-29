@@ -48,4 +48,11 @@ Comments and reactions are visible only while both the parent and the responder'
 in the current feed. Removing either post deletes the reply. A nonblank comment has up to 1000 Unicode
 characters. Photo reactions use the same JPEG limits and metadata stripping as daily photos.
 
+RealMojis use five stable numbered slots per server. Each member can save one selfie per slot, with the same
+JPEG limits and stripping as a photo reaction. A post can have one RealMoji per responder alongside other replies.
+Changing the slot preserves the reply ID. Refresh replies to see the current emoji and selfie version, even on
+older reactions. Show a large emoji without a selfie. Otherwise download the current selfie by reply ID with the
+same access checks as a photo reaction. The selfie version itself grants no access. Deleting the reply keeps the
+saved selfie. Removing the selfie switches all reactions using that slot back to its emoji.
+
 Validate from this directory with `npx --yes @redocly/cli@2.99.0 lint --extends=minimal openapi.yaml`.

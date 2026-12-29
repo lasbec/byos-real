@@ -12,9 +12,10 @@ import (
 )
 
 type Reply struct {
-	ID     string `json:"id"`
-	Author string `json:"author"`
-	Text   string `json:"text"`
+	ID       string    `json:"id"`
+	Author   string    `json:"author"`
+	Text     string    `json:"text"`
+	RealMoji *RealMoji `json:"realMoji,omitempty"`
 }
 
 func (s *server) replies(w http.ResponseWriter, r *http.Request, member string) error {
@@ -31,7 +32,12 @@ func (s *server) replies(w http.ResponseWriter, r *http.Request, member string) 
 	if err != nil {
 		return err
 	}
-	rows, err := s.db.Query(ctx, `SELECT id::text,author,body FROM visible_replies($1,$2) WHERE parent=$3 ORDER BY created,id`, member, current.Start, parent)
+	rows, err := s.db.Query(ctx, `SELECT v.id::text,v.author,v.body,
+ CASE WHEN r.slot IS NOT NULL THEN json_build_object('slot',r.slot,'emoji',settings.realmojis[r.slot],
+ 'selfie',coalesce(s.id::text,'')) END
+ FROM visible_replies($1,$2) v JOIN replies r ON r.id=v.id CROSS JOIN settings
+ LEFT JOIN selfies s ON s.member=v.author AND s.slot=r.slot
+ WHERE v.parent=$3 ORDER BY v.created,v.id`, member, current.Start, parent)
 	if err != nil {
 		return err
 	}
@@ -96,7 +102,10 @@ func (s *server) reaction(w http.ResponseWriter, r *http.Request, member string)
 		return err
 	}
 	var id string
-	err = s.db.QueryRow(ctx, `SELECT id::text FROM visible_replies($1,$2) WHERE id::text=$3 AND body=''`, member, current.Start, r.PathValue("replyId")).Scan(&id)
+	err = s.db.QueryRow(ctx, `SELECT coalesce(s.id,v.id)::text
+ FROM visible_replies($1,$2) v JOIN replies r ON r.id=v.id
+ LEFT JOIN selfies s ON s.member=v.author AND s.slot=r.slot
+ WHERE v.id::text=$3 AND v.body='' AND (r.slot IS NULL OR s.id IS NOT NULL)`, member, current.Start, r.PathValue("replyId")).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return status(404)
 	}

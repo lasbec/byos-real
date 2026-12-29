@@ -210,7 +210,36 @@ func TestPrivateFeed(t *testing.T) {
 	var reaction Reply
 	call(bob, "POST", "photos/"+a.ID+"/replies", "multipart/form-data; boundary="+boundary, reactionBody, 201, &reaction)
 	call(alice, "GET", "replies/"+reaction.ID, "", nil, 200, nil)
+	path := "photos/" + a.ID + "/realmoji/"
+	call(bob, "PUT", path+"6", "", nil, 400, nil)
+	call(erin, "PUT", path+"1", "", nil, 404, nil)
+	call(bob, "PUT", path+"1", "", nil, 204, nil)
+	checkRealMoji := func(want RealMoji) string {
+		t.Helper()
+		var replies []Reply
+		call(alice, "GET", "photos/"+a.ID+"/replies", "", nil, 200, &replies)
+		if len(replies) != 2 || replies[0] != reaction || replies[1].RealMoji == nil || *replies[1].RealMoji != want {
+			t.Fatalf("expected photo comment and %+v, got %+v", want, replies)
+		}
+		return "replies/" + replies[1].ID
+	}
+	moji := checkRealMoji(RealMoji{Slot: 1, Emoji: "🙃"})
+	call(alice, "GET", moji, "", nil, 404, nil)
+	call(bob, "PUT", path+"2", "", nil, 204, nil)
+	exec("UPDATE settings SET realmojis[2]='🫨'")
+	if moji != checkRealMoji(RealMoji{Slot: 2, Emoji: "🫨"}) {
+		t.Fatal("changing slots replaced the reply ID")
+	}
+	body, boundary := multipartPhotos(t, "reaction")
+	var saved struct{ Selfie string }
+	call(bob, "PUT", "realmojis/2", "multipart/form-data; boundary="+boundary, body, 201, &saved)
+	checkRealMoji(RealMoji{Slot: 2, Emoji: "🫨", Selfie: saved.Selfie})
+	call(alice, "GET", "realmojis/2", "", nil, 404, nil)
+	call(alice, "GET", moji, "", nil, 200, nil)
+	call(erin, "GET", moji, "", nil, 404, nil)
 	call(bob, "DELETE", "photos/"+b.ID, "", nil, 204, nil)
+	call(alice, "GET", moji, "", nil, 404, nil)
+	call(bob, "GET", "realmojis/2", "", nil, 200, nil)
 	call(alice, "GET", "replies/"+reaction.ID, "", nil, 404, nil)
 	if _, err := os.Stat(filepath.Join(s.media, reaction.ID)); !os.IsNotExist(err) {
 		t.Fatal("reaction remained after deleting the responder's post")
