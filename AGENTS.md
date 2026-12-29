@@ -41,8 +41,9 @@ backward-compatibility guarantees, and compatibility layers during this phase.
 ## Testing
 
 Keep tests with the component they exercise. Focus coverage on core user flows, the public API contract, and critical
-regressions. A complete automated test run for the whole monorepo must finish within three minutes of wall-clock time,
-including startup and test data setup.
+regressions. Run unit tests frequently. The full monorepo unit suite must finish within three minutes.
+An optional extended suite may take up to 15 minutes. Run it sparingly for significant changes or before releases.
+Do not run it on every commit. Both limits include startup and test data setup in wall-clock time.
 
 Verify that the server conforms to the documented public contract. For changes to server selection or client-server
 integration, verify the app against a configured server.

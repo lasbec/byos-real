@@ -6,16 +6,16 @@ The first release focuses on daily photos and interactions within each community
 
 ## Bring your own server
 
-The app can stay signed in to several independent servers at once. Each server manages its own accounts, friendships, daily prompts, posts, and archive. For example, posting on a family server unlocks that server's feed. A friends' server has its own prompt and requires a separate post.
+The app signs in to one server at a time. Users sign out before switching servers. Each server manages its own accounts, friendships, daily prompts, posts, and archive.
 
-Users add a server by entering its URL, scanning a QR code, or opening an invitation link. On invitation-only servers, new members enter an invitation code or use a link or QR code that includes it. They sign in with a username and password local to that server. ByosReal requires no central account or notification service.
+Users choose a server by entering its URL, scanning a QR code, or opening an invitation link. On invitation-only servers, new members enter an invitation code or use a link or QR code that includes it. They sign in with a username and password local to that server. ByosReal requires no central account or notification service.
 
 ## The daily photo
 
 1. Each server picks one random time per day within a time range set by its administrator. It calculates the schedule 30 days in advance.
-2. The app syncs each server's schedule when opened and schedules local notifications on the device.
-3. Users capture a front-camera photo and a rear-camera photo for one post. The posting window defaults to two minutes. Users can still post afterward, and the feed marks late posts.
-4. Posting unlocks the day's feed on that server. Members can comment and respond with photo reactions.
+2. The app syncs the server's schedule on launch and whenever it checks for updates and schedules local notifications on the device.
+3. Users capture a front-camera photo and a rear-camera photo for one post. The posting window defaults to two minutes. The server judges timeliness when it receives the complete upload, allowing a short grace period. Users can still post afterward, and the feed marks late posts.
+4. Each user can have one post per prompt. Posting unlocks the feed until the next prompt. Deleting the post locks the feed again. Members can comment and respond with photo reactions.
 
 Users have profiles, can add friends, and can revisit their own posts in **Memories**, subject to the server's retention policy.
 
@@ -46,7 +46,7 @@ The app combines pull-to-refresh with periodic polling while active. Daily remin
 
 ## Hosting and distribution
 
-The reference server targets private deployments on a Raspberry Pi, NAS, home server, or VPS. Docker Compose runs the Go backend and PostgreSQL. Operators can use an existing reverse proxy for HTTPS or enable Caddy through an optional Compose configuration. Backups must cover both PostgreSQL and the media directory.
+The reference server targets private deployments on a Raspberry Pi, NAS, home server, or VPS. Docker Compose runs the Go backend and PostgreSQL. Operators can use an existing reverse proxy for HTTPS or enable Caddy through an optional Compose configuration. Operators are responsible for provisioning and monitoring storage. Backups must cover both PostgreSQL and the media directory.
 
 Planned distribution channels are Google Play, the Apple App Store, and direct Android APK downloads through GitHub Releases.
 
@@ -54,7 +54,7 @@ Planned distribution channels are Google Play, the Apple App Store, and direct A
 
 The following details are candidates for evaluation during implementation.
 
-- Refresh the feed when the app opens or the user switches servers. Poll every 30 seconds in the foreground and use HTTP ETags to avoid downloading unchanged data.
+- Refresh the feed on launch and after sign-in. Poll every 30 seconds in the foreground and use HTTP ETags to avoid downloading unchanged data.
 - Capture the two photos in quick succession to support devices that can only use one camera at a time.
 - Serve the administration interface at `/admin` with vanilla CSS and locally bundled assets.
 - Publish Docker images for AMD64 and ARM64.
