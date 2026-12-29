@@ -2,6 +2,7 @@ package byosreal
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
@@ -37,10 +38,20 @@ class ScreenIntegrationTest {
             override fun schedule(prompts: List<Prompt>) = Unit
         }
         try {
+            val address = mutableStateOf("https://old.test")
             ui.setContent {
-                Box(Modifier.size(414.dp, 840.dp)) { ByosApp(client, camera, server, foreground = false) }
+                Box(Modifier.size(414.dp, 840.dp)) { ByosApp(client, camera, address.value, foreground = false) }
             }
+            ui.onNode(hasSetTextAction() and hasText("Username")).performTextInput("previous")
+            ui.onNode(hasSetTextAction() and hasText("Password")).performTextInput("previous password")
+            ui.runOnIdle { address.value = "$server/join#example" }
+            ui.onNodeWithText("Review invitation").performClick()
+            waitFor("Back to sign in")
+            ui.onNodeWithText("Back to sign in").performScrollTo().performClick()
+            waitFor("Create an account")
+            ui.onNodeWithText("previous").assertDoesNotExist()
             ui.onNode(hasSetTextAction() and hasText("Username")).performTextInput("screen")
+            ui.onNode(hasClickAction() and hasText("Sign in")).assertIsNotEnabled()
             ui.onNode(hasSetTextAction() and hasText("Password")).performTextInput(password)
             ui.onNode(hasClickAction() and hasText("Sign in")).performClick()
             waitFor("Take photos")

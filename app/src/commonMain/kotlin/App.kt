@@ -97,7 +97,7 @@ fun ByosApp(
                             }
                         }
                     } else if (today == null) {
-                        SignIn(model, initialAddress)
+                        key(initialAddress) { SignIn(model, initialAddress) }
                     } else {
                         LaunchedEffect(foreground, model.server) {
                             if (foreground) {
@@ -192,6 +192,7 @@ private fun SignIn(model: Community, initialAddress: String) {
                         password = ""
                         invitation = ""
                         policy = null
+                        info = ""
                     }
                 },
                 enabled = !model.busy,
