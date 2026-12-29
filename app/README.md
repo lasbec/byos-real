@@ -38,3 +38,20 @@ CameraX captures the rear photo followed by the front photo. Review both before 
 The client stores one encrypted session with Android Keystore and refreshes the schedule on foreground updates.
 Reminders use local inexact alarms. Device power management can delay them. Opening the app replenishes
 the next 30 prompts. Sign out to remove the saved session and cancel reminders before switching servers.
+
+## Phone checklist
+
+After reviewing the SDK license, run `sdkmanager "platforms;android-36" "build-tools;35.0.0" "platform-tools"`.
+Use a phone with USB debugging authorized. Check `adb devices`, then build, lint and install as above.
+Use a test community with HTTPS, a second member and photos intended for testing.
+
+1. Open a single-use invitation in the browser, then in ByosReal. Check the displayed origin before registering.
+   Also try scanning a QR code and pasting a server URL. Confirm a used invitation cannot register another member.
+2. Decline camera permission and return through settings. Check the rear and front photos in portrait and landscape,
+   cancel a retake, then post. Confirm both members must post to see each other and be mutual friends by default.
+3. Toggle connectivity while viewing a photo and sending a comment. Retry after reconnecting.
+   Check a photo reaction, then delete the daily post and confirm that the feed locks.
+4. Allow notifications, open the app to sync the schedule, reboot and wait for a prompt. Check the reminder opens
+   the app, including after power saving. Record any delay relative to the server's prompt time.
+5. Relaunch after closing the app. Confirm it restores the original session. Open an invitation for another origin,
+   sign out and verify old photos and reminders are gone before continuing with that server.
