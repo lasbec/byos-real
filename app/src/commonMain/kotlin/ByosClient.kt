@@ -98,7 +98,7 @@ private data class Comment(val text: String)
 
 enum class Camera { FRONT, REAR }
 
-class ApiError(val status: Int) : Exception("Server returned HTTP $status")
+class ApiError(val status: Int, val invitationStatus: String? = null) : Exception("Server returned HTTP $status")
 
 @Serializable
 class SavedSession(val address: String, val username: String, val token: String)
@@ -303,7 +303,7 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
             clear()
             storage?.save(null)
         }
-        if (!response.status.isSuccess()) throw ApiError(response.status.value)
+        if (!response.status.isSuccess()) throw ApiError(response.status.value, response.headers["Invitation-Status"])
         return response
     }
 

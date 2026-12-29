@@ -99,7 +99,13 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
                     reset()
                     if (signedIn) "Session ended. Please sign in again." else "Check your username and password."
                 }
-                403 -> "Registration is closed or the invitation is invalid."
+                403 -> when (error.invitationStatus) {
+                    "expired" -> "This invitation has expired. Ask for a new one."
+                    "revoked" -> "This invitation was revoked. Ask for a new one."
+                    "exhausted" -> "All places on this invitation have been taken."
+                    "invalid" -> "Check your invitation code."
+                    else -> if (today == null) "Registration is closed." else "This action is no longer allowed."
+                }
                 404 -> "That member or post is unavailable."
                 409 -> if (today == null) "Username unavailable." else "This moment has changed. Refresh your feed."
                 413 -> "This photo is too large. Use a smaller image."
