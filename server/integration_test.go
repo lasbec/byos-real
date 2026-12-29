@@ -132,6 +132,7 @@ func TestPrivateFeed(t *testing.T) {
 	if profile.ShareLocality == nil || !*profile.ShareLocality || profile.DisplayName != "Erin" || profile.Bio != "Welcome" || profile.FirstCamera != "rear" {
 		t.Fatal(profile)
 	}
+	call(erin, "PUT", "profiles/erin", "application/json", bytes.NewBufferString(`{"displayName":"","bio":""}`), 400, nil)
 	call(erin, "PUT", "profiles/erin", "application/json", bytes.NewBufferString(`{"displayName":"","bio":"","firstCamera":"other","shareLocality":false}`), 400, nil)
 	alice, bob := login("alice"), login("bob")
 	feed := func(token string, count int) Updates {

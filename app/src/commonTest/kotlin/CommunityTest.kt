@@ -18,6 +18,54 @@ import kotlinx.coroutines.test.runTest
 
 class CommunityTest {
     @Test
+    fun locationIsOptionalAndOnlyRequestedAfterOptIn() = runTest {
+        for (sharing in listOf(false, true)) {
+            var lookups = 0
+            var uploads = 0
+            val device = object : Device {
+                override suspend fun locality(): String? {
+                    if (++lookups == 1) throw SecurityException()
+                    return null
+                }
+                override suspend fun capture(first: Camera) = Capture(byteArrayOf(1), byteArrayOf(2))
+                override suspend fun reaction(): ByteArray? = null
+                override suspend fun decode(jpeg: ByteArray, maxDimension: Int): ImageBitmap = error("No preview")
+                override fun schedule(prompts: List<Prompt>) = Unit
+            }
+            val engine = MockEngine { request ->
+                when (request.url.segments.last()) {
+                    "session" -> respond("""{"token":"test"}""")
+                    "updates" -> respond(
+                        """{"current":{"start":10,"deadline":130},"upcoming":[],"unlocked":false,
+                            "posts":[],"shareLocality":$sharing}""",
+                    )
+                    "10" -> {
+                        uploads++
+                        respond("""{"id":"test","author":"alice","late":false}""", HttpStatusCode.Created)
+                    }
+                    else -> error("Unexpected request")
+                }
+            }
+            suspend fun finish() = coroutineContext.job.children.toList().joinAll()
+            ByosClient(engine).use { client ->
+                val model = Community(client, device, this)
+                model.signIn("https://home.test", "alice", "password")
+                finish()
+                repeat(2) {
+                    model.capture()
+                    finish()
+                    model.publish()
+                    finish()
+                    assertNull(model.draft)
+                }
+                assertEquals(2, uploads)
+                assertEquals(if (sharing) 2 else 0, lookups)
+            }
+            engine.close()
+        }
+    }
+
+    @Test
     fun lateTimeUsesTheViewingZone() {
         assertEquals("Late", lateLabel(null))
         assertEquals("Late · 01:01", lateLabel(60, kotlinx.datetime.TimeZone.of("Europe/Berlin")))

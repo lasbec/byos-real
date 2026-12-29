@@ -349,7 +349,11 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/Profile'}
+            schema:
+              allOf:
+                - {$ref: '#/components/schemas/Profile'}
+                - type: object
+                  required: [shareLocality]
       responses:
         '204': {description: Profile saved}
         '400': {$ref: '#/components/responses/Invalid'}

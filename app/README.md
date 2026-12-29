@@ -42,6 +42,11 @@ The fullscreen QR scanner uses ZXing with a SurfaceView, as in its
 [embedding guide](https://github.com/journeyapps/zxing-android-embedded/blob/master/EMBEDDING.md).
 Check both payload types and cancel with Back before testing for yellow artifacts on a Pixel 9a.
 
+Choose Yes or No for locality sharing at registration. You can change it under Profile. With sharing enabled,
+posting asks Android for approximate location and uses its geocoder. Only the locality name goes to the
+ByosReal server. If permission or lookup fails, the post goes through without a name. Switching sharing off
+does not remove names from existing posts. The JVM preview has no location provider.
+
 If you decline camera or notification access, the app offers a shortcut to system settings.
 You can still paste an invitation without camera access. Android Back closes a photo preview or conversation.
 
