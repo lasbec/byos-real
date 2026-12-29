@@ -22,6 +22,7 @@ func (p Prompt) late(received time.Time) bool {
 }
 
 type Post struct {
+	Excuse string `json:"excuse"`
 	Title  string `json:"title"`
 	ID     string `json:"id"`
 	Author string `json:"author"`
@@ -29,6 +30,8 @@ type Post struct {
 }
 
 type Updates struct {
+	Recent      []string `json:"recentExcuses"`
+	Pending     string   `json:"pendingExcuse"`
 	FirstCamera string   `json:"firstCamera"`
 	Current     Prompt   `json:"current"`
 	Upcoming    []Prompt `json:"upcoming"`
@@ -53,7 +56,10 @@ func (s *server) updates(w http.ResponseWriter, r *http.Request, member string) 
 		return err
 	}
 	result := Updates{Current: current}
-	if err := s.db.QueryRow(ctx, "SELECT first_camera FROM members WHERE name=$1", member).Scan(&result.FirstCamera); err != nil {
+	if err := s.db.QueryRow(ctx, `SELECT first_camera,
+ ARRAY(SELECT body FROM recent_excuses JOIN excuses ON id=excuse WHERE member=$1 ORDER BY chosen DESC),
+ coalesce((SELECT body FROM pending_excuses JOIN excuses ON id=excuse WHERE member=$1 AND prompt=$2),'')
+ FROM members WHERE name=$1`, member, current.Start).Scan(&result.FirstCamera, &result.Recent, &result.Pending); err != nil {
 		return err
 	}
 	rows, err := s.db.Query(ctx, "SELECT start_at,deadline FROM prompts WHERE start_at>$1 ORDER BY start_at LIMIT 30", current.Start)
@@ -64,7 +70,7 @@ func (s *server) updates(w http.ResponseWriter, r *http.Request, member string) 
 	if err != nil {
 		return err
 	}
-	rows, err = s.db.Query(ctx, `SELECT title,id::text,author,late FROM visible_posts($1,$2) WHERE prompt=$2 ORDER BY author`, member, current.Start)
+	rows, err = s.db.Query(ctx, `SELECT excuse,title,id::text,author,late FROM visible_posts($1,$2) WHERE prompt=$2 ORDER BY author`, member, current.Start)
 	if err != nil {
 		return err
 	}

@@ -142,7 +142,19 @@ func TestPrivateFeed(t *testing.T) {
 		return u
 	}
 	u := feed(alice, 0)
+	now = time.Unix(u.Current.Start, 0)
+	choose := func(text string, want int) {
+		call(bob, "PUT", fmt.Sprint("excuses/", u.Current.Start), "application/json", bytes.NewBufferString(fmt.Sprintf(`{"text":%q}`, text)), want, nil)
+	}
+	for _, text := range []string{"One", "Two", "Three", "Four", "Two", "", "Two"} {
+		choose(text, 204)
+	}
+	locked := feed(bob, 0)
+	if fmt.Sprint(locked.Recent) != "[Two Four Three]" || locked.Pending != "Two" {
+		t.Fatal(locked)
+	}
 	now = time.Unix(u.Current.Deadline+5, 0)
+	choose("Late", 409)
 	upload := func(token string, code int) Post {
 		t.Helper()
 		body, boundary := multipartPhotos(t, "front", "rear")
@@ -167,6 +179,15 @@ func TestPrivateFeed(t *testing.T) {
 	call(bob, "GET", "profiles/alice", "", nil, 404, nil)
 	now = now.Add(time.Second)
 	b := upload(bob, 201)
+	if b.Excuse != "Two" {
+		t.Fatal(b)
+	}
+	exec("DELETE FROM excuses")
+	if got := feed(bob, 1); got.Posts[0].Excuse != "Two" || len(got.Recent) != 0 || got.Pending != "" {
+		t.Fatal(got)
+	}
+	call(alice, "DELETE", "photos/"+b.ID+"/excuse", "", nil, 404, nil)
+	call(bob, "DELETE", "photos/"+b.ID+"/excuse", "", nil, 204, nil)
 	if !b.Late {
 		t.Fatal("late upload accepted as on time")
 	}

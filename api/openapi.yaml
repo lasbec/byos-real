@@ -184,6 +184,8 @@ paths:
                   upcoming:
                     type: array
                     items: {$ref: '#/components/schemas/Prompt'}
+                  pendingExcuse: {type: string}
+                  recentExcuses: {type: array, maxItems: 3, items: {type: string}}
                   unlocked: {type: boolean}
                   firstCamera: {type: string, enum: [front, rear], default: front}
                   posts:
@@ -243,6 +245,47 @@ paths:
             image/jpeg:
               schema: {type: string, format: binary}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        default: {$ref: '#/components/responses/Failure'}
+  /excuses:
+    get:
+      operationId: excuses
+      summary: Read the shared excuse catalog
+      responses:
+        '200':
+          description: Available excuses
+          content:
+            application/json:
+              schema: {type: array, items: {type: string}}
+        default: {$ref: '#/components/responses/Failure'}
+  /excuses/{prompt}:
+    put:
+      operationId: chooseExcuse
+      summary: Add and select an excuse before the deadline or clear with an empty string
+      parameters:
+        - {name: prompt, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: {type: string, maxLength: 36}
+      responses:
+        '204': {description: Saved for this prompt including late uploads. The feed stays locked.}
+        '409': {description: Outside RealTime or already posted}
+        '400': {$ref: '#/components/responses/Invalid'}
+        default: {$ref: '#/components/responses/Failure'}
+  /photos/{id}/excuse:
+    delete:
+      operationId: removeExcuse
+      summary: Remove the published excuse from your post
+      parameters:
+        - {$ref: '#/components/parameters/PostId'}
+      responses:
+        '204': {description: Removed}
         '404': {$ref: '#/components/responses/Hidden'}
         default: {$ref: '#/components/responses/Failure'}
   /photos/{id}/title:
@@ -514,6 +557,7 @@ components:
         id: {type: string, format: uuid}
         author: {type: string}
         title: {$ref: '#/components/schemas/Title'}
+        excuse: {type: string}
         late: {type: boolean}
   responses:
     Invalid: {description: Invalid request or malformed JPEG}

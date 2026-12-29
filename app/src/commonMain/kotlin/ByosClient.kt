@@ -33,7 +33,7 @@ internal val usernamePattern = Regex("[a-zA-Z0-9_-]{1,40}")
 data class Prompt(val start: Long, val deadline: Long)
 
 @Serializable
-data class Post(val id: String, val author: String, val late: Boolean, val title: String = "")
+data class Post(val id: String, val author: String, val late: Boolean, val title: String = "", val excuse: String = "")
 
 @Serializable
 data class Updates(
@@ -42,6 +42,8 @@ data class Updates(
     val unlocked: Boolean,
     val posts: List<Post>,
     val firstCamera: String = "front",
+    val recentExcuses: List<String> = emptyList(),
+    val pendingExcuse: String = "",
 )
 
 @Serializable
@@ -260,6 +262,18 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
 
     suspend fun photo(id: String, camera: Camera): ByteArray = lock.withLock {
         send("photos/${resourceId(id)}/${camera.name.lowercase()}").body<ByteArray>()
+    }
+
+    suspend fun excuses(): List<String> = lock.withLock {
+        json.decodeFromString<List<String>>(send("excuses").bodyAsText())
+    }
+
+    suspend fun chooseExcuse(prompt: Long, text: String): Unit = lock.withLock {
+        send("excuses/$prompt", HttpMethod.Put, json.encodeToString(mapOf("text" to text)))
+    }
+
+    suspend fun removeExcuse(id: String): Unit = lock.withLock {
+        send("photos/${resourceId(id)}/excuse", HttpMethod.Delete)
     }
 
     suspend fun editTitle(id: String, title: String): Unit = lock.withLock {

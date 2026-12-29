@@ -216,6 +216,17 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         refreshContent()
     }
 
+    fun chooseExcuse(prompt: Prompt, text: String) = launch {
+        client.chooseExcuse(prompt.start, text)
+        applyUpdates(client.refresh())
+    }
+
+    fun removeExcuse(post: Post) = launch {
+        client.removeExcuse(post.id)
+        memories = memories.map { if (it.post.id == post.id) it.copy(post = post.copy(excuse = "")) else it }
+        applyUpdates(client.refresh())
+    }
+
     fun editTitle(post: Post, input: String) = launch {
         client.editTitle(post.id, input)
         val edited = post.copy(title = input)

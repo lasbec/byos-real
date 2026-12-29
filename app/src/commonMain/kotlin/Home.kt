@@ -112,6 +112,7 @@ internal fun Home(model: Community, today: Updates) {
                     when {
                         draft != null -> item {
                             PostingWindow(today.current)
+                            ExcusePicker(model, today)
                             TitleField(model.title) { model.title = it }
                             PhotoPair(model, null, draft)
                             Text("Share both photos as ${model.username} on ${model.server}",
@@ -168,6 +169,7 @@ private fun LockedFeed(model: Community, prompt: Prompt) {
     Text("Prompt at ${date(prompt.start)}", Modifier.padding(vertical = 6.dp),
         color = MaterialTheme.colorScheme.primary)
     PostingWindow(prompt)
+    model.today?.let { ExcusePicker(model, it) }
     Text("Post both photos to see today's feed. The server marks late uploads when it receives them.")
     Spacer(Modifier.height(22.dp))
     Button(model::capture, Modifier.fillMaxWidth().height(54.dp), enabled = !model.busy) {

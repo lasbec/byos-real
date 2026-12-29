@@ -15,6 +15,12 @@ internal fun TitleField(title: String, change: (String) -> Unit) {
 
 @Composable
 internal fun PostDetails(model: Community, post: Post) {
+    if (post.excuse.isNotEmpty()) {
+        Text(post.excuse)
+        if (post.author == model.username) {
+            TextButton({ model.removeExcuse(post) }, enabled = !model.busy) { Text("Remove excuse") }
+        }
+    }
     if (post.title.isNotBlank()) Text(post.title, style = MaterialTheme.typography.titleLarge)
     if (post.author == model.username) {
         var input by remember(post) { mutableStateOf<String?>(null) }

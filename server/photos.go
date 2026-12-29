@@ -103,8 +103,13 @@ func (s *server) publish(w http.ResponseWriter, r *http.Request, member string) 
 			return nil, status(409)
 		}
 		post := Post{Title: title, ID: id, Author: member, Late: current.late(received)}
-		tag, err := tx.Exec(ctx, `INSERT INTO posts(id,author,prompt,late,title) VALUES ($1,$2,$3,$4,$5)
- ON CONFLICT(prompt,author) DO NOTHING`, id, member, start, post.Late, title)
+		err = tx.QueryRow(ctx, `WITH selected AS (DELETE FROM pending_excuses WHERE member=$1 RETURNING prompt,excuse)
+ SELECT coalesce((SELECT body FROM selected JOIN excuses ON id=excuse WHERE prompt=$2),'')`, member, start).Scan(&post.Excuse)
+		if err != nil {
+			return nil, err
+		}
+		tag, err := tx.Exec(ctx, `INSERT INTO posts(id,author,prompt,late,title,excuse) VALUES ($1,$2,$3,$4,$5,$6)
+ ON CONFLICT(prompt,author) DO NOTHING`, id, member, start, post.Late, title, post.Excuse)
 		if err != nil {
 			return nil, err
 		}
@@ -288,6 +293,9 @@ func (s *server) remove(ctx context.Context, id string) error {
 }
 
 func (s *server) cleanup(ctx context.Context) error {
+	if _, err := s.db.Exec(ctx, "DELETE FROM pending_excuses WHERE prompt < (SELECT max(start_at) FROM prompts WHERE start_at<=$1)", s.now().Unix()); err != nil {
+		return err
+	}
 	if _, err := s.db.Exec(ctx, "DELETE FROM sessions WHERE expires<=now()"); err != nil {
 		return err
 	}

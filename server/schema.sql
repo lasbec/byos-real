@@ -170,3 +170,16 @@ CREATE TABLE IF NOT EXISTS selfies (
 
 CREATE OR REPLACE TRIGGER remove_selfie AFTER DELETE OR UPDATE OF id ON selfies
     FOR EACH ROW EXECUTE FUNCTION queue_media_removal();
+
+CREATE TABLE IF NOT EXISTS recent_excuses (
+    member text REFERENCES members ON DELETE CASCADE,
+    excuse uuid REFERENCES excuses ON DELETE CASCADE,
+    chosen timestamptz NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY (member, excuse)
+);
+
+CREATE TABLE IF NOT EXISTS pending_excuses (
+    member text PRIMARY KEY REFERENCES members ON DELETE CASCADE,
+    prompt bigint NOT NULL REFERENCES prompts(start_at),
+    excuse uuid NOT NULL REFERENCES excuses ON DELETE CASCADE
+);

@@ -83,14 +83,14 @@ func (s *server) memories(w http.ResponseWriter, r *http.Request, member string)
 			return status(400)
 		}
 	}
-	rows, err := s.db.Query(r.Context(), `SELECT prompt,id::text,author,late,title FROM posts
+	rows, err := s.db.Query(r.Context(), `SELECT prompt,id::text,author,late,title,excuse FROM posts
  WHERE author=$1 AND prompt<$2 ORDER BY prompt DESC LIMIT 30`, member, before)
 	if err != nil {
 		return err
 	}
 	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Memory, error) {
 		var m Memory
-		err := row.Scan(&m.Start, &m.Post.ID, &m.Post.Author, &m.Post.Late, &m.Post.Title)
+		err := row.Scan(&m.Start, &m.Post.ID, &m.Post.Author, &m.Post.Late, &m.Post.Title, &m.Post.Excuse)
 		return m, err
 	})
 	if err != nil {
