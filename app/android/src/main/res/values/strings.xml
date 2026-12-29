@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">ByosReal</string>
+    <string name="reminders">Daily reminders</string>
+    <string name="prompt">Time to share a moment</string>
+</resources>
