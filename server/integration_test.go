@@ -1,0 +1,151 @@
+//go:build integration
+
+package main
+
+import (
+	"bytes"
+	"crypto/rand"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/crypto/bcrypt"
+)
+
+func TestPrivateFeed(t *testing.T) {
+	ctx := t.Context()
+	cfg, err := pgxpool.ParseConfig(os.Getenv("DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ns := pgx.Identifier{"test_" + rand.Text()}.Sanitize()
+	admin, err := pgxpool.NewWithConfig(ctx, cfg.Copy())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer admin.Close()
+	if _, err = admin.Exec(ctx, "CREATE SCHEMA "+ns); err != nil {
+		t.Fatal(err)
+	}
+	defer admin.Exec(ctx, "DROP SCHEMA "+ns+" CASCADE")
+	cfg.ConnConfig.RuntimeParams["search_path"] = ns
+	db, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := db.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(schema)
+	hash, err := bcrypt.GenerateFromPassword([]byte("test password"), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec("INSERT INTO members(name,password_hash) VALUES ('alice',$1),('bob',$1)", string(hash))
+	now := time.Now()
+	s := &server{db, t.TempDir(), true, func() time.Time { return now }, make(chan struct{}, 1)}
+	if err := s.schedule(ctx); err != nil {
+		t.Fatal(err)
+	}
+	api := s.routes()
+	call := func(token, method, path, kind string, body io.Reader, expect int, out any) {
+		t.Helper()
+		req := httptest.NewRequest(method, "/api/v1/"+path, body)
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Content-Type", kind)
+		res := httptest.NewRecorder()
+		api.ServeHTTP(res, req)
+		if res.Code != expect || res.Header().Get("Cache-Control") != "private, no-store" {
+			t.Fatalf("%s %s: %d, want %d", method, path, res.Code, expect)
+		}
+		if out != nil {
+			if err := json.Unmarshal(res.Body.Bytes(), out); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if res.Header().Get("Content-Type") == "image/jpeg" && res.Body.Len() == 0 {
+			t.Fatal("empty photo")
+		}
+	}
+	login := func(name string) string {
+		var result struct{ Token string }
+		call("", "POST", "session", "application/json", bytes.NewBufferString(fmt.Sprintf(`{"username":"%s","password":"test password"}`, name)), 200, &result)
+		return result.Token
+	}
+	alice, bob := login("alice"), login("bob")
+	feed := func(token string, count int) Updates {
+		t.Helper()
+		var u Updates
+		call(token, "GET", "updates", "", nil, 200, &u)
+		if len(u.Upcoming) != 30 || len(u.Posts) != count || u.Unlocked != (count > 0) {
+			t.Fatalf("unexpected updates: %+v", u)
+		}
+		return u
+	}
+	u := feed(alice, 0)
+	now = time.Unix(u.Current.Deadline+5, 0)
+	upload := func(token string, code int) Post {
+		t.Helper()
+		body, boundary := multipartPhotos(t, "front", "rear")
+		var p Post
+		var out any
+		if code == 201 {
+			out = &p
+		}
+		call(token, "POST", fmt.Sprintf("posts/%d", u.Current.Start), "multipart/form-data; boundary="+boundary, body, code, out)
+		return p
+	}
+	a := upload(alice, 201)
+	if a.Late {
+		t.Fatal("upload within grace period marked late")
+	}
+	upload(alice, 409)
+	photo := "photos/" + a.ID + "/rear"
+	call("", "GET", photo, "", nil, 401, nil)
+	call(bob, "GET", photo, "", nil, 404, nil)
+	exec("INSERT INTO approvals VALUES ('alice','bob')")
+	now = now.Add(time.Second)
+	b := upload(bob, 201)
+	if !b.Late {
+		t.Fatal("late upload accepted as on time")
+	}
+	feed(bob, 1)
+	call(bob, "GET", photo, "", nil, 404, nil)
+	exec("INSERT INTO approvals VALUES ('bob','alice')")
+	feed(bob, 2)
+	call(bob, "GET", photo, "", nil, 200, nil)
+	call(bob, "DELETE", "photos/"+a.ID, "", nil, 404, nil)
+	exec("DELETE FROM approvals")
+	call(bob, "GET", photo, "", nil, 404, nil)
+	s.friendsOnly = false
+	call(bob, "GET", photo, "", nil, 200, nil)
+	call(bob, "DELETE", "photos/"+b.ID, "", nil, 204, nil)
+	if _, err := os.Stat(filepath.Join(s.media, b.ID)); !os.IsNotExist(err) {
+		t.Fatal("deleted media remains")
+	}
+	feed(bob, 0)
+	call(bob, "GET", photo, "", nil, 404, nil)
+	upload(bob, 201)
+	now = time.Unix(u.Upcoming[0].Start, 0)
+	feed(bob, 0)
+	upload(bob, 409)
+	call(bob, "GET", photo, "", nil, 404, nil)
+	call(alice, "GET", photo, "", nil, 200, nil)
+	exec("UPDATE members SET suspended=true WHERE name='alice'")
+	call(alice, "GET", photo, "", nil, 401, nil)
+	exec("UPDATE members SET suspended=false WHERE name='alice'")
+	call(alice, "GET", "updates", "", nil, 401, nil)
+	call(bob, "DELETE", "session", "", nil, 204, nil)
+	call(bob, "GET", "updates", "", nil, 401, nil)
+}

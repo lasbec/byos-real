@@ -1,0 +1,61 @@
+CREATE TABLE IF NOT EXISTS members (
+    name text PRIMARY KEY,
+    password_hash text NOT NULL,
+    suspended boolean NOT NULL DEFAULT false
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    digest bytea PRIMARY KEY,
+    member text NOT NULL REFERENCES members,
+    expires timestamptz NOT NULL DEFAULT now() + interval '30 days'
+);
+
+CREATE OR REPLACE FUNCTION revoke_sessions() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    DELETE FROM sessions WHERE member = NEW.name;
+    RETURN NEW;
+END $$;
+
+CREATE OR REPLACE TRIGGER suspension AFTER UPDATE OF suspended ON members
+    FOR EACH ROW WHEN (NEW.suspended) EXECUTE FUNCTION revoke_sessions();
+
+CREATE TABLE IF NOT EXISTS approvals (
+    member text REFERENCES members,
+    friend text REFERENCES members,
+    PRIMARY KEY (member, friend),
+    CHECK (member <> friend)
+);
+
+CREATE TABLE IF NOT EXISTS prompts (
+    day date PRIMARY KEY,
+    start_at bigint UNIQUE NOT NULL,
+    deadline bigint NOT NULL CHECK (deadline > start_at)
+);
+
+CREATE TABLE IF NOT EXISTS posts (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    author text NOT NULL REFERENCES members,
+    prompt bigint NOT NULL REFERENCES prompts(start_at),
+    late boolean NOT NULL,
+    UNIQUE (prompt, author)
+);
+
+CREATE TABLE IF NOT EXISTS pending_deletions (
+    id uuid PRIMARY KEY,
+    due_at timestamptz NOT NULL DEFAULT now() + interval '1 minute'
+);
+
+CREATE OR REPLACE FUNCTION visible_posts(viewer text, active bigint, friends_only boolean)
+RETURNS SETOF posts LANGUAGE sql STABLE AS $$
+    SELECT p.* FROM posts p JOIN members m ON m.name = p.author
+    WHERE NOT m.suspended AND (
+        p.author = viewer OR (
+            p.prompt = active AND
+            EXISTS (SELECT FROM posts WHERE author = viewer AND prompt = active) AND
+            (NOT friends_only OR (
+                EXISTS (SELECT FROM approvals WHERE member = viewer AND friend = p.author) AND
+                EXISTS (SELECT FROM approvals WHERE member = p.author AND friend = viewer)
+            ))
+        )
+    )
+$$;

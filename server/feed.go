@@ -1,0 +1,64 @@
+package main
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+type Prompt struct {
+	Start    int64 `json:"start"`
+	Deadline int64 `json:"deadline"`
+}
+
+func (p Prompt) late(received time.Time) bool {
+	return received.After(time.Unix(p.Deadline, 0).Add(5 * time.Second))
+}
+
+type Post struct {
+	ID     string `json:"id"`
+	Author string `json:"author"`
+	Late   bool   `json:"late"`
+}
+
+type Updates struct {
+	Current  Prompt   `json:"current"`
+	Upcoming []Prompt `json:"upcoming"`
+	Unlocked bool     `json:"unlocked"`
+	Posts    []Post   `json:"posts"`
+}
+
+func (s *server) current(ctx context.Context, at time.Time) (Prompt, error) {
+	var p Prompt
+	err := s.db.QueryRow(ctx, "SELECT start_at,deadline FROM prompts WHERE start_at<=$1 ORDER BY start_at DESC LIMIT 1", at.Unix()).Scan(&p.Start, &p.Deadline)
+	return p, err
+}
+
+func (s *server) updates(w http.ResponseWriter, r *http.Request, member string) error {
+	ctx := r.Context()
+	current, err := s.current(ctx, s.now())
+	if err != nil {
+		return err
+	}
+	result := Updates{Current: current}
+	rows, err := s.db.Query(ctx, "SELECT start_at,deadline FROM prompts WHERE start_at>$1 ORDER BY start_at LIMIT 30", current.Start)
+	if err != nil {
+		return err
+	}
+	result.Upcoming, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Prompt])
+	if err != nil {
+		return err
+	}
+	rows, err = s.db.Query(ctx, `SELECT id::text,author,late FROM visible_posts($1,$2,$3) WHERE prompt=$2 ORDER BY author`, member, current.Start, s.friendsOnly)
+	if err != nil {
+		return err
+	}
+	result.Posts, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Post])
+	if err != nil {
+		return err
+	}
+	result.Unlocked = len(result.Posts) > 0
+	return respond(w, 200, result)
+}

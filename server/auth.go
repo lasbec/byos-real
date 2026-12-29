@@ -1,0 +1,122 @@
+package main
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"github.com/jackc/pgx/v5"
+	"golang.org/x/crypto/bcrypt"
+	"log"
+	"net/http"
+	"strings"
+)
+
+type endpoint func(http.ResponseWriter, *http.Request, string) error
+type status int
+
+func (s status) Error() string { return http.StatusText(int(s)) }
+
+func (s *server) routes() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/v1/session", s.handle(s.signIn, false))
+	mux.HandleFunc("DELETE /api/v1/session", s.handle(s.signOut, true))
+	mux.HandleFunc("GET /api/v1/updates", s.handle(s.updates, true))
+	mux.HandleFunc("POST /api/v1/posts/{prompt}", s.handle(s.publish, true))
+	mux.HandleFunc("GET /api/v1/photos/{id}/{camera}", s.handle(s.photo, true))
+	mux.HandleFunc("DELETE /api/v1/photos/{id}", s.handle(s.deletePost, true))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "private, no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		mux.ServeHTTP(w, r)
+	})
+}
+
+func respond(w http.ResponseWriter, code int, v any) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	return json.NewEncoder(w).Encode(v)
+}
+
+func (s *server) handle(fn endpoint, auth bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var member string
+		var err error
+		if auth {
+			member, err = s.authenticate(r)
+		}
+		if err == nil {
+			err = fn(w, r, member)
+		}
+		if err == nil {
+			return
+		}
+		var code status
+		if !errors.As(err, &code) {
+			log.Print(err)
+			code = 500
+		}
+		w.WriteHeader(int(code))
+	}
+}
+
+func digest(token string) []byte {
+	hash := sha256.Sum256([]byte(token))
+	return hash[:]
+}
+
+func (s *server) authenticate(r *http.Request) (string, error) {
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok || token == "" {
+		return "", status(401)
+	}
+	var member string
+	err := s.db.QueryRow(r.Context(), `SELECT name FROM sessions JOIN members ON name=member
+ WHERE digest=$1 AND expires>now() AND NOT suspended`, digest(token)).Scan(&member)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", status(401)
+	}
+	return member, err
+}
+
+func (s *server) signIn(w http.ResponseWriter, r *http.Request, _ string) error {
+	var credentials struct{ Username, Password string }
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&credentials); err != nil || credentials.Password == "" {
+		return status(400)
+	}
+	var hash string
+	ctx := r.Context()
+	err := s.db.QueryRow(ctx, "SELECT password_hash FROM members WHERE name=$1 AND NOT suspended", credentials.Username).Scan(&hash)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return status(401)
+	}
+	if err != nil {
+		return err
+	}
+	if len(credentials.Password) > 72 || bcrypt.CompareHashAndPassword([]byte(hash), []byte(credentials.Password)) != nil {
+		return status(401)
+	}
+	token := rand.Text() + rand.Text()
+	tag, err := s.db.Exec(ctx, `INSERT INTO sessions(digest,member)
+ SELECT $1,name FROM members WHERE name=$2 AND password_hash=$3 AND NOT suspended FOR UPDATE`, digest(token), credentials.Username, hash)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return status(401)
+	}
+	return respond(w, 200, map[string]string{"token": token})
+}
+
+func (s *server) signOut(w http.ResponseWriter, r *http.Request, _ string) error {
+	_, err := s.db.Exec(r.Context(), "DELETE FROM sessions WHERE digest=$1", tokenDigest(r))
+	if err != nil {
+		return err
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+func tokenDigest(r *http.Request) []byte {
+	return digest(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+}
