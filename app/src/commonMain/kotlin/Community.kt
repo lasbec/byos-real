@@ -1,0 +1,196 @@
+package byosreal
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+data class Capture(val front: ByteArray, val rear: ByteArray)
+
+interface Device {
+    suspend fun capture(): Capture?
+    suspend fun reaction(): ByteArray?
+    suspend fun decode(jpeg: ByteArray): ImageBitmap
+    fun schedule(prompts: List<Prompt>)
+}
+
+enum class Tab { Today, Friends, Memories, Profile }
+
+class Community(val client: ByosClient, val device: Device, private val scope: CoroutineScope) {
+    var server by mutableStateOf("")
+        private set
+    var username by mutableStateOf("")
+        private set
+    var today by mutableStateOf<Updates?>(null)
+        private set
+    var friends by mutableStateOf(emptyList<Relationship>())
+        private set
+    var memories by mutableStateOf(emptyList<Memory>())
+        private set
+    var more by mutableStateOf(false)
+        private set
+    var tab by mutableStateOf(Tab.Today)
+        private set
+    var busy by mutableStateOf(false)
+        private set
+    var message by mutableStateOf<String?>(null)
+    var selected by mutableStateOf<Post?>(null)
+        private set
+    var replies by mutableStateOf(emptyList<Reply>())
+        private set
+    var draft by mutableStateOf<Capture?>(null)
+        private set
+
+    fun launch(block: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        message = null
+        scope.launch {
+            try {
+                block()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                failed(error)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun failed(error: Exception) {
+        message = when (error) {
+            is ApiError -> when (error.status) {
+                400 -> "Check your details and photo format."
+                401 -> {
+                    val signedIn = today != null
+                    reset()
+                    if (signedIn) "Session ended. Please sign in again." else "Check your username and password."
+                }
+                403 -> "Registration is closed or the invitation is invalid."
+                404 -> "That member or post is unavailable."
+                409 -> if (today == null) "Username unavailable." else "This moment has changed. Refresh your feed."
+                413 -> "This photo is too large. Use a smaller image."
+                else -> "Server unavailable. Try again."
+            }
+            is IllegalArgumentException -> "Check the server address and input."
+            else -> "Could not complete the request. Check the connection and try again."
+        }
+    }
+
+    fun signIn(address: String, name: String, password: String) = launch {
+        val updates = client.signIn(address, name, password)
+        server = address
+        username = name
+        applyUpdates(updates)
+    }
+
+    private fun applyUpdates(updates: Updates) {
+        if (updates.current != today?.current) draft = null
+        if (selected !in updates.posts) closePost()
+        today = updates
+        device.schedule(updates.upcoming)
+    }
+
+    fun refresh() = launch {
+        applyUpdates(client.refresh())
+        when (tab) {
+            Tab.Friends -> friends = client.friends()
+            Tab.Memories -> if (memories.isEmpty()) loadPage(null)
+            else -> selected?.let { replies = client.replies(it.id) }
+        }
+    }
+
+    fun switchTo(next: Tab) {
+        if (busy) return
+        closePost()
+        tab = next
+        if (next == Tab.Memories) memories = emptyList()
+        refresh()
+    }
+
+    fun friend(name: String, approve: Boolean) = launch {
+        client.setFriend(name, approve)
+        friends = client.friends()
+        applyUpdates(client.refresh())
+    }
+
+    private suspend fun loadPage(before: Long?) {
+        val page = client.memories(before)
+        more = page.size == 30
+        memories = if (before == null) page else memories + page
+    }
+
+    fun loadMore() = launch { loadPage(memories.lastOrNull()?.start) }
+
+    fun capture() = launch { draft = device.capture() }
+
+    fun discard() {
+        draft = null
+    }
+
+    fun publish() = launch {
+        val pair = checkNotNull(draft)
+        client.publish(checkNotNull(today).current.start, pair.front, pair.rear)
+        discard()
+        applyUpdates(client.refresh())
+    }
+
+    fun deletePost(post: Post) = launch {
+        client.deletePost(post.id)
+        memories = memories.filterNot { it.post.id == post.id }
+        closePost()
+        today = today?.let { if (post in it.posts) it.copy(unlocked = false, posts = emptyList()) else it }
+        applyUpdates(client.refresh())
+    }
+
+    fun openPost(post: Post) = launch {
+        replies = client.replies(post.id)
+        selected = post
+    }
+
+    fun closePost() {
+        selected = null
+        replies = emptyList()
+    }
+
+    fun reply(text: String?) = launch {
+        val post = checkNotNull(selected)
+        if (text == null) {
+            val photo = device.reaction() ?: return@launch
+            client.react(post.id, photo)
+        } else {
+            client.comment(post.id, text)
+        }
+        replies = client.replies(post.id)
+    }
+
+    fun remove(reply: Reply) = launch {
+        client.deleteReply(reply.id)
+        replies = replies.filterNot { it.id == reply.id }
+    }
+
+    fun signOut() = launch {
+        try {
+            client.signOut()
+        } finally {
+            reset()
+        }
+    }
+
+    private fun reset() {
+        server = ""
+        username = ""
+        today = null
+        tab = Tab.Today
+        memories = emptyList()
+        friends = emptyList()
+        more = false
+        discard()
+        closePost()
+        device.schedule(emptyList())
+    }
+}

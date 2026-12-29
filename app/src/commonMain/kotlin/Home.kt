@@ -1,0 +1,272 @@
+package byosreal
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
+import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+
+@OptIn(kotlin.time.ExperimentalTime::class)
+private fun date(seconds: Long): String {
+    val time = Instant.fromEpochSeconds(seconds).toLocalDateTime(TimeZone.currentSystemDefault())
+    return "${time.date}  ·  ${time.time.toString().take(5)}"
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun Home(model: Community, today: Updates) {
+    val post = model.selected
+    val draft = model.draft
+    val title = when {
+        post != null -> "Conversation"
+        draft != null -> "Preview"
+        else -> model.tab.name
+    }
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (post != null || draft != null) {
+                IconButton({ model.closePost(); model.discard() }, enabled = !model.busy) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
+                }
+            } else {
+                Spacer(Modifier.width(8.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text(model.server.removePrefix("https://"), style = MaterialTheme.typography.bodySmall)
+            }
+            IconButton(model::refresh, enabled = !model.busy) { Icon(Icons.Rounded.Refresh, "Refresh") }
+        }
+        PullToRefreshBox(isRefreshing = false, onRefresh = model::refresh) {
+            key(title) {
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    when {
+                        draft != null -> item {
+                            PhotoPair(model, null, draft)
+                            Text("Share both photos as ${model.username} on ${model.server}",
+                                Modifier.padding(vertical = 14.dp))
+                            Button(model::publish, Modifier.fillMaxWidth(), enabled = !model.busy) { Text("Post now") }
+                            TextButton(model::capture, Modifier.fillMaxWidth(), enabled = !model.busy) { Text("Retake") }
+                        }
+                        post != null -> {
+                            item { PostItem(model, post, false) }
+                            item { ReplyForm(model) }
+                            items(model.replies, key = { it.id }) { ReplyRow(model, it) }
+                        }
+                        model.tab == Tab.Today -> {
+                            if (!today.unlocked) item { LockedFeed(model, today.current) }
+                            items(today.posts, key = { it.id }) { PostItem(model, it, true) }
+                        }
+                        model.tab == Tab.Memories -> {
+                            if (model.memories.isEmpty() && !model.busy) {
+                                item { Text("Your previous posts will appear here.") }
+                            }
+                            items(model.memories, key = { it.post.id }) {
+                                Text(date(it.start), fontWeight = FontWeight.SemiBold)
+                                PostItem(model, it.post, false)
+                            }
+                            if (model.more) item {
+                                TextButton(model::loadMore, enabled = !model.busy) { Text("Earlier memories") }
+                            }
+                        }
+                        model.tab == Tab.Friends -> {
+                            item { AddFriend(model) }
+                            items(model.friends, key = { it.username }) { FriendRow(model, it) }
+                        }
+                        else -> item {
+                            Text(model.username, style = MaterialTheme.typography.headlineSmall)
+                            Text(model.server, Modifier.padding(vertical = 12.dp))
+                            Text("Daily prompt", fontWeight = FontWeight.SemiBold)
+                            Text(date(today.current.start))
+                            Text("To use another server, sign out first.", Modifier.padding(vertical = 12.dp))
+                            OutlinedButton(model::signOut, enabled = !model.busy) { Text("Sign out") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LockedFeed(model: Community, prompt: Prompt) {
+    Landscape(Modifier.fillMaxWidth().aspectRatio(1.48f))
+    Spacer(Modifier.height(20.dp))
+    Text("Your moment", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+    Text("Prompt at ${date(prompt.start)}", Modifier.padding(vertical = 6.dp),
+        color = MaterialTheme.colorScheme.primary)
+    Text("Post a front and rear photo to see today's feed. After the window closes, photos are marked late.")
+    Spacer(Modifier.height(22.dp))
+    Button(model::capture, Modifier.fillMaxWidth().height(54.dp), enabled = !model.busy) {
+        Icon(Icons.Rounded.PhotoCamera, null)
+        Spacer(Modifier.width(8.dp))
+        Text("Take photos")
+    }
+}
+
+@Composable
+private fun PostItem(model: Community, post: Post, conversation: Boolean) {
+    var confirm by remember(post.id) { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(post.author, Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        if (post.late) Text("Late", color = MaterialTheme.colorScheme.primary)
+        if (post.author == model.username) {
+            IconButton({ confirm = true }) { Icon(Icons.Rounded.DeleteOutline, "Delete post") }
+        }
+    }
+    PhotoPair(model, post.id, null)
+    if (conversation) {
+        TextButton({ model.openPost(post) }, enabled = !model.busy) {
+            Icon(Icons.Rounded.ChatBubbleOutline, null)
+            Spacer(Modifier.width(8.dp))
+            Text("Comments and reactions")
+        }
+    }
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("Delete this post?") },
+            text = { Text("Both photos and their replies will be permanently removed.") },
+            confirmButton = {
+                TextButton({ confirm = false; model.deletePost(post) }) { Text("Delete") }
+            },
+            dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun PhotoPair(model: Community, id: String?, capture: Capture?) {
+    var frontLarge by remember(id, capture) { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth().aspectRatio(.89f).clip(corners).clickable { frontLarge = !frontLarge }) {
+        for (main in listOf(true, false)) {
+            val camera = if (frontLarge == main) Camera.FRONT else Camera.REAR
+            val layout = if (main) Modifier.fillMaxSize() else Modifier.padding(12.dp)
+                .fillMaxWidth(.32f).aspectRatio(.82f).clip(corners)
+                .background(MaterialTheme.colorScheme.surface).padding(3.dp).clip(corners)
+            key(camera) {
+                Photo(model, id ?: capture, camera.name, layout) {
+                    if (capture == null) model.client.photo(checkNotNull(id), camera)
+                    else if (camera == Camera.FRONT) capture.front else capture.rear
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Photo(model: Community, id: Any?, label: String, modifier: Modifier, fetch: suspend () -> ByteArray) {
+    var image by remember(id, label) { mutableStateOf<ImageBitmap?>(null) }
+    var failed by remember(id, label) { mutableStateOf(false) }
+    LaunchedEffect(id, label) {
+        try {
+            image = model.device.decode(fetch())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            failed = true
+            if (error is ApiError && error.status == 401) model.failed(error)
+        }
+    }
+    Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+        image?.let { Image(it, label, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        if (failed) Icon(Icons.Rounded.BrokenImage, "Image unavailable")
+        else if (image == null) CircularProgressIndicator(Modifier.size(24.dp))
+    }
+}
+
+@Composable
+private fun AddFriend(model: Community) {
+    var name by remember { mutableStateOf("") }
+    OutlinedTextField(name, { name = it.trim() }, Modifier.fillMaxWidth(),
+        label = { Text("Friend's username") }, singleLine = true,
+        trailingIcon = {
+            IconButton({ model.friend(name, true); name = "" }, enabled = name.isNotEmpty() && !model.busy) {
+                Icon(Icons.Rounded.PersonAdd, "Send request")
+            }
+        })
+    Text("Both people must accept before a friendship starts.", Modifier.padding(vertical = 10.dp))
+}
+
+@Composable
+private fun FriendRow(model: Community, link: Relationship) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(link.username, fontWeight = FontWeight.Bold)
+            Text(when (link.state) {
+                "incoming" -> "Wants to be friends"
+                "outgoing" -> "Request sent"
+                else -> "Friends"
+            }, style = MaterialTheme.typography.bodySmall)
+        }
+        if (link.state == "incoming") {
+            TextButton({ model.friend(link.username, true) }, enabled = !model.busy) { Text("Accept") }
+        }
+        TextButton({ model.friend(link.username, false) }, enabled = !model.busy) {
+            Text(when (link.state) {
+                "incoming" -> "Decline"
+                "outgoing" -> "Cancel"
+                else -> "Remove"
+            })
+        }
+    }
+}
+
+@Composable
+private fun ReplyForm(model: Community) {
+    var text by remember { mutableStateOf("") }
+    OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("Comment") },
+        leadingIcon = {
+            IconButton({ model.reply(null) }, enabled = !model.busy) { Icon(Icons.Rounded.CameraAlt, "Send reaction") }
+        },
+        trailingIcon = {
+            IconButton({ model.reply(text); text = "" }, enabled = !model.busy && text.isNotBlank()) {
+                Icon(Icons.AutoMirrored.Rounded.Send, "Post comment")
+            }
+        })
+}
+
+@Composable
+private fun ReplyRow(model: Community, reply: Reply) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(reply.author, fontWeight = FontWeight.SemiBold)
+            if (reply.text.isEmpty()) {
+                Photo(model, reply.id, "Photo reaction", Modifier.size(100.dp).clip(CircleShape)) {
+                    model.client.reaction(reply.id)
+                }
+            } else Text(reply.text)
+        }
+        if (reply.author == model.username) {
+            IconButton({ model.remove(reply) }, enabled = !model.busy) { Icon(Icons.Rounded.DeleteOutline, "Remove") }
+        }
+    }
+}

@@ -1,0 +1,63 @@
+package byosreal
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
+import io.ktor.client.engine.okhttp.OkHttp
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
+import javax.imageio.ImageIO
+import org.jetbrains.skia.Image
+import org.junit.Rule
+import org.junit.Test
+
+class ScreenIntegrationTest {
+    @get:Rule val ui = createComposeRule()
+
+    @Test
+    fun shareAndRemoveACapture() {
+        val engine = OkHttp.create()
+        val client = ByosClient(engine)
+        val server = requireNotNull(System.getenv("BYOS_TEST_SERVER"))
+        val password = requireNotNull(System.getenv("BYOS_TEST_PASSWORD"))
+        val camera = object : Device {
+            override suspend fun capture() = Capture(reaction(), reaction())
+            override suspend fun reaction() = ByteArrayOutputStream().apply {
+                ImageIO.write(BufferedImage(5, 6, BufferedImage.TYPE_INT_RGB), "jpeg", this)
+            }.toByteArray()
+
+            override suspend fun decode(jpeg: ByteArray): ImageBitmap =
+                Image.makeFromEncoded(jpeg).toComposeImageBitmap()
+
+            override fun schedule(prompts: List<Prompt>) = Unit
+        }
+        try {
+            ui.setContent {
+                Box(Modifier.size(414.dp, 840.dp)) { ByosApp(client, camera, server, foreground = false) }
+            }
+            ui.onNode(hasSetTextAction() and hasText("Username")).performTextInput("alice")
+            ui.onNode(hasSetTextAction() and hasText("Password")).performTextInput(password)
+            ui.onNode(hasClickAction() and hasText("Sign in")).performClick()
+            waitFor("Take photos")
+            ui.onNodeWithText("Take photos").performClick()
+            waitFor("Post now")
+            ui.onNodeWithText("Post now").performClick()
+            waitFor("Comments and reactions")
+            ui.onNodeWithContentDescription("Delete post").performClick()
+            ui.onNodeWithText("Delete").performClick()
+            waitFor("Take photos")
+        } finally {
+            client.close()
+            engine.close()
+        }
+    }
+
+    private fun waitFor(label: String) {
+        ui.waitUntil(7_000) { ui.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+    }
+}

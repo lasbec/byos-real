@@ -1,8 +1,11 @@
 # Mobile client
 
-The Kotlin Multiplatform client runs its shared code and tests on the JVM. Android and iOS builds are pending.
+The Kotlin Multiplatform client runs its shared Compose UI and tests on the JVM. Native builds are pending.
 Use JDK 17 and Gradle 8.14.3 in this directory.
 
+- Run the preview with `gradle run`. Enter a trusted HTTPS origin or invitation link. Set `BYOS_SERVER` to
+  prefill the address. The preview uses JPEG file dialogs for rear and front cameras in that order. It does
+  not persist credentials or schedule device notifications. Only use test images that you intend to upload.
 - Build with `gradle build`. Run unit tests with `gradle jvmTest` and checks with `gradle check`.
 - Use the IDE's Kotlin formatter. No standalone style linter is configured.
 - Run the extended integration check with `./test-server.sh`. It needs Docker, Go, Bash, curl, OpenSSL and keytool.

@@ -1,0 +1,234 @@
+package byosreal
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+
+private val blue = Color(0xff284fdb)
+internal val corners = RoundedCornerShape(20.dp)
+
+@Composable
+fun ByosApp(
+    client: ByosClient,
+    device: Device,
+    initialAddress: String = "",
+    foreground: Boolean = true,
+) {
+    val scope = rememberCoroutineScope()
+    val model = remember(client, device) { Community(client, device, scope) }
+    val dark = isSystemInDarkTheme()
+    val colors = if (dark) {
+        darkColorScheme(primary = Color(0xffb3c5ff), background = Color(0xff111624), surface = Color(0xff111624))
+    } else {
+        lightColorScheme(primary = blue, background = Color(0xfffafbff), surface = Color(0xfffafbff))
+    }
+    MaterialTheme(colorScheme = colors) {
+        Scaffold(
+            bottomBar = {
+                if (model.today != null && model.selected == null && model.draft == null) {
+                    NavigationBar {
+                        Tab.entries.forEach { tab ->
+                            val icon = when (tab) {
+                                Tab.Today -> Icons.Rounded.PhotoCamera
+                                Tab.Friends -> Icons.Rounded.People
+                                Tab.Memories -> Icons.Rounded.Collections
+                                Tab.Profile -> Icons.Rounded.Person
+                            }
+                            NavigationBarItem(
+                                selected = model.tab == tab,
+                                onClick = { model.switchTo(tab) },
+                                icon = { Icon(icon, tab.name) },
+                                label = { Text(tab.name) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    indicatorColor = colors.primary.copy(alpha = .14f),
+                                    selectedIconColor = colors.primary,
+                                ),
+                            )
+                        }
+                    }
+                }
+            },
+        ) { padding ->
+            Column(
+                Modifier.padding(padding).fillMaxSize().imePadding(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth()) else Spacer(Modifier.height(4.dp))
+                model.message?.let {
+                    Surface(color = colors.errorContainer) {
+                        Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(it, Modifier.weight(1f))
+                            IconButton({ model.message = null }) { Icon(Icons.Rounded.Close, "Dismiss") }
+                        }
+                    }
+                }
+                Box(Modifier.widthIn(max = 540.dp).fillMaxHeight()) {
+                    val today = model.today
+                    if (today == null) {
+                        SignIn(model, initialAddress)
+                    } else {
+                        LaunchedEffect(foreground, model.server) {
+                            if (foreground) {
+                                model.refresh()
+                                while (true) {
+                                    delay(30_000)
+                                    model.refresh()
+                                }
+                            }
+                        }
+                        Home(model, today)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun Landscape(modifier: Modifier) {
+    Canvas(modifier.clip(corners)) {
+        val w = size.width
+        val h = size.height
+        drawRect(Brush.verticalGradient(listOf(Color(0xff537cf2), Color(0xffa4c9ff), Color(0xffffd6a5))))
+        drawCircle(Color(0xffffe8ad), h * .21f, Offset(w * .71f, h * .39f))
+        val far = Path().apply {
+            moveTo(0f, .58f * h)
+            lineTo(.19f * w, .29f * h)
+            lineTo(.52f * w, .72f * h)
+            lineTo(.82f * w, .42f * h)
+            lineTo(w, .59f * h)
+            lineTo(w, h)
+            lineTo(0f, h)
+            close()
+        }
+        drawPath(far, Color(0xff526bc4))
+        drawRect(Color(0xff92bdff), Offset(0f, h * .72f), Size(w, h * .28f))
+        val slope = Path().apply {
+            moveTo(0f, h * .43f)
+            lineTo(w * .62f, h)
+            lineTo(0f, h)
+            close()
+            moveTo(w, h * .58f)
+            lineTo(w * .55f, h)
+            lineTo(w, h)
+            close()
+        }
+        drawPath(slope, Color(0xff17367e))
+        for (i in 0..3) {
+            val x = (.60f + .022f * i) * w
+            val y = (.76f + i * .05f) * h
+            drawLine(Color(0xffffedbd), Offset(x, y), Offset(x + w * (.12f - i * .025f), y), 2.dp.toPx())
+        }
+    }
+}
+
+@Composable
+private fun SignIn(model: Community, initialAddress: String) {
+    var address by remember { mutableStateOf(initialAddress) }
+    var name by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var invitation by remember { mutableStateOf("") }
+    var policy by remember { mutableStateOf<String?>(null) }
+    var info by remember { mutableStateOf("") }
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.CameraAlt, null, Modifier.size(30.dp), tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(8.dp))
+            Text("ByosReal", fontSize = 23.sp, fontWeight = FontWeight.Black, letterSpacing = (-1).sp)
+        }
+        Landscape(Modifier.fillMaxWidth().aspectRatio(2.15f))
+        Text(if (policy == null) "Sign in" else "Create account", fontSize = 32.sp, fontWeight = FontWeight.Bold)
+        Text(info.ifEmpty { "Use the server your community shared with you." })
+        OutlinedTextField(
+            address,
+            { address = it.trim(); policy = null; invitation = ""; info = "" },
+            Modifier.fillMaxWidth(),
+            label = { Text("Server URL or invitation link") },
+            placeholder = { Text("https://photos.example.org") },
+            singleLine = true,
+            enabled = !model.busy,
+        )
+        if ("/join#" in address) {
+            Button(
+                onClick = {
+                    model.launch {
+                        val link = Invitation.parse(address)
+                        address = link.server
+                        invitation = link.code
+                        policy = model.client.serverInfo(address).registration
+                        info = "Confirm the server above before sharing your photos."
+                    }
+                },
+                enabled = !model.busy,
+            ) { Text("Review invitation") }
+            return@Column
+        }
+        if (policy == "closed") {
+            Text("Ask your server administrator to create your account.")
+        } else {
+            OutlinedTextField(name, { name = it.trim() }, Modifier.fillMaxWidth(),
+                label = { Text("Username") }, singleLine = true, enabled = !model.busy)
+            OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(),
+                label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(),
+                singleLine = true, enabled = !model.busy)
+            if (policy == "invite") {
+                OutlinedTextField(invitation, { invitation = it.trim() }, Modifier.fillMaxWidth(),
+                    label = { Text("Invitation code") }, singleLine = true)
+            }
+            if (policy != null) Text("Use 12 to 72 bytes for your password.", style = MaterialTheme.typography.bodySmall)
+            Button(
+                onClick = {
+                    if (policy == null) {
+                        model.signIn(address, name, password)
+                    } else {
+                        model.launch {
+                            val result = model.client.register(address, name, password, invitation)
+                            info = if (result == RegistrationResult.CREATED) "Account created. Sign in to continue."
+                                else "Request sent. Wait for approval before signing in."
+                            policy = null
+                            invitation = ""
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                enabled = !model.busy && address.isNotBlank() && name.isNotEmpty() && password.isNotEmpty(),
+            ) { Text(if (policy == null) "Sign in" else "Register", fontWeight = FontWeight.Bold) }
+        }
+        TextButton(
+            onClick = {
+                if (policy != null) {
+                    policy = null
+                    info = ""
+                } else {
+                    model.launch { policy = model.client.serverInfo(address).registration }
+                }
+            },
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+            enabled = !model.busy && address.isNotBlank(),
+        ) { Text(if (policy == null) "Create an account" else "Back to sign in") }
+    }
+}
