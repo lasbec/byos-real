@@ -44,7 +44,7 @@ class CommunityTest {
         var next: Capture? = Capture(byteArrayOf(1), byteArrayOf(2))
         var scheduled = emptyList<Prompt>()
         val device = object : Device {
-            override suspend fun capture() = next
+            override suspend fun capture(first: Camera) = next
             override suspend fun reaction(): ByteArray? = null
             override suspend fun decode(jpeg: ByteArray, maxDimension: Int): ImageBitmap = error("No photos")
             override fun schedule(prompts: List<Prompt>) { scheduled = prompts }
@@ -109,7 +109,7 @@ class CommunityTest {
             }
         }
         val device = object : Device {
-            override suspend fun capture(): Capture? = null
+            override suspend fun capture(first: Camera): Capture? = null
             override suspend fun reaction(): ByteArray? = null
             override suspend fun decode(jpeg: ByteArray, maxDimension: Int): ImageBitmap = error("No photos")
             override fun schedule(prompts: List<Prompt>) = Unit
@@ -159,7 +159,7 @@ class CommunityTest {
         }
         var captures = 0
         val device = object : Device {
-            override suspend fun capture(): Capture? = null
+            override suspend fun capture(first: Camera): Capture? = null
             override suspend fun reaction() = byteArrayOf((++captures).toByte())
             override suspend fun decode(jpeg: ByteArray, maxDimension: Int): ImageBitmap = error("No photos")
             override fun schedule(prompts: List<Prompt>) = Unit

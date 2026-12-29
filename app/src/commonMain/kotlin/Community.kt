@@ -8,12 +8,17 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-data class Capture(val front: ByteArray, val rear: ByteArray)
+data class Capture(val front: ByteArray, val rear: ByteArray) {
+    companion object {
+        fun fromSequence(first: Camera, initial: ByteArray, second: ByteArray): Capture =
+            if (first == Camera.FRONT) Capture(initial, second) else Capture(second, initial)
+    }
+}
 
 interface Device {
     val supportsScan: Boolean get() = false
     suspend fun scan(): String? = null
-    suspend fun capture(): Capture?
+    suspend fun capture(first: Camera): Capture?
     suspend fun reaction(): ByteArray?
     suspend fun decode(jpeg: ByteArray, maxDimension: Int): ImageBitmap
     fun schedule(prompts: List<Prompt>)
@@ -169,7 +174,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         if (more) loadPage(memories.lastOrNull()?.start)
     }
 
-    fun capture() = launch { device.capture()?.let { draft = it } }
+    fun capture() = launch { device.capture(Camera.FRONT)?.let { draft = it } }
 
     fun discard() {
         draft = null

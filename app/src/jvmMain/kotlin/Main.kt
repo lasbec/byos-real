@@ -40,10 +40,11 @@ private class PreviewDevice(private val frame: Frame) : Device {
         }
     }
 
-    override suspend fun capture(): Capture? {
-        val rear = choose("Rear camera JPEG") ?: return null
-        val front = choose("Front camera JPEG") ?: return null
-        return Capture(front, rear)
+    override suspend fun capture(first: Camera): Capture? {
+        val frontFirst = first == Camera.FRONT
+        val initial = choose(if (frontFirst) "Front camera JPEG" else "Rear camera JPEG") ?: return null
+        val second = choose(if (frontFirst) "Rear camera JPEG" else "Front camera JPEG") ?: return null
+        return Capture.fromSequence(first, initial, second)
     }
 
     override suspend fun reaction() = choose("Reaction JPEG")

@@ -4,7 +4,7 @@ The Kotlin Multiplatform client runs its shared Compose UI and tests on the JVM.
 Use JDK 17 and Gradle 8.14.3 in this directory.
 
 - Run the preview with `gradle run`. Enter a trusted HTTPS origin or invitation link. Set `BYOS_SERVER` to
-  prefill the address. The preview uses JPEG file dialogs for rear and front cameras in that order. It does
+  prefill the address. The preview uses JPEG file dialogs for both cameras in the selected order. It does
   not persist credentials or schedule device notifications. Only use test images that you intend to upload.
 - Build with `gradle build`. Run unit tests with `gradle jvmTest` and checks with `gradle check`.
 - Use the IDE's Kotlin formatter. No standalone style linter is configured.
@@ -34,7 +34,7 @@ Gradle 8.14.3. Point `ANDROID_HOME` at the SDK. From `app/` run these commands.
 If you decline camera or notification access, the app offers a shortcut to system settings.
 You can still paste an invitation without camera access. Android Back closes a photo preview or conversation.
 
-CameraX captures the rear photo followed by the front photo. Review both before posting.
+CameraX starts with the front camera by default. Review both before posting.
 The client stores one encrypted session with Android Keystore and refreshes the schedule on foreground updates.
 Reminders use local inexact alarms. Device power management can delay them. Opening the app replenishes
 the next 30 prompts. Sign out to remove the saved session and cancel reminders before switching servers.

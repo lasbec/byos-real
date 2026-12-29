@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import byosreal.ByosApp
 import byosreal.ByosClient
+import byosreal.Camera
 import byosreal.Capture
 import byosreal.Device
 import byosreal.Invitation
@@ -41,7 +42,7 @@ class MainActivity : ComponentActivity(), Device {
     private var address by mutableStateOf("")
     private var foreground by mutableStateOf(false)
     private var camera by mutableStateOf<CancellableContinuation<Capture?>?>(null)
-    private var onlyFront by mutableStateOf(false)
+    private var firstCamera by mutableStateOf<Camera?>(null)
     private var scanner: CancellableContinuation<String?>? = null
     private var permission: CancellableContinuation<Boolean>? = null
     private val requestCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
@@ -67,7 +68,7 @@ class MainActivity : ComponentActivity(), Device {
                 BackHandler(enabled = camera == null, onBack = back)
             }
             camera?.let { continuation ->
-                CameraScreen(this, onlyFront) { result ->
+                CameraScreen(this, firstCamera) { result ->
                     if (camera === continuation) {
                         camera = null
                         continuation.resume(result)
@@ -151,14 +152,14 @@ class MainActivity : ComponentActivity(), Device {
         return allowed
     }
 
-    private suspend fun takePhotos(single: Boolean): Capture? {
+    private suspend fun takePhotos(first: Camera?): Capture? {
         if (!cameraAllowed()) return null
-        onlyFront = single
+        firstCamera = first
         return suspendCancellableCoroutine { camera = it }
     }
 
-    override suspend fun capture() = takePhotos(false)
-    override suspend fun reaction() = takePhotos(true)?.front
+    override suspend fun capture(first: Camera) = takePhotos(first)
+    override suspend fun reaction() = takePhotos(null)?.front
 
     override suspend fun decode(jpeg: ByteArray, maxDimension: Int): ImageBitmap = withContext(Dispatchers.Default) {
         reducedBitmap(jpeg, maxDimension).asImageBitmap()

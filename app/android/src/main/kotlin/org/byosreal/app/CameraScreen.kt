@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.exifinterface.media.ExifInterface
+import byosreal.Camera
 import byosreal.Capture
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
@@ -29,15 +30,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun CameraScreen(activity: ComponentActivity, single: Boolean, done: (Capture?) -> Unit) {
+internal fun CameraScreen(activity: ComponentActivity, first: Camera?, done: (Capture?) -> Unit) {
     val view = remember { PreviewView(activity) }
     val executor = remember { ContextCompat.getMainExecutor(activity) }
     val scope = rememberCoroutineScope()
-    var rear by remember { mutableStateOf<ByteArray?>(null) }
+    var initial by remember { mutableStateOf<ByteArray?>(null) }
     var capturing by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var shutter by remember { mutableStateOf<ImageCapture?>(null) }
-    val front = single || rear != null
+    val front = (first != Camera.REAR) == (initial == null)
 
     fun shoot(camera: ImageCapture) {
         capturing = true
@@ -52,7 +53,12 @@ internal fun CameraScreen(activity: ComponentActivity, single: Boolean, done: (C
                 scope.launch {
                     try {
                         val jpeg = withContext(Dispatchers.Default) { normalize(bytes.toByteArray()) }
-                        if (front) done(Capture(jpeg, rear ?: jpeg)) else rear = jpeg
+                        val previous = initial
+                        when {
+                            first == null -> done(Capture(jpeg, jpeg))
+                            previous == null -> initial = jpeg
+                            else -> done(Capture.fromSequence(first, previous, jpeg))
+                        }
                     } catch (_: Exception) {
                         failed = true
                     }
@@ -75,7 +81,7 @@ internal fun CameraScreen(activity: ComponentActivity, single: Boolean, done: (C
                     val image = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
                     cameras.bindToLifecycle(activity, lens, preview, image)
                     shutter = image
-                    if (front && !single) shoot(image)
+                    if (initial != null) shoot(image)
                 } catch (_: Exception) {
                     failed = true
                 }
@@ -96,8 +102,9 @@ internal fun CameraScreen(activity: ComponentActivity, single: Boolean, done: (C
         val label = when {
             failed -> "Camera unavailable. Close and try again."
             capturing -> "Hold still…"
-            single -> "Take a photo reaction"
-            else -> "Rear first, then front automatically"
+            first == null -> "Take a photo reaction"
+            first == Camera.REAR -> "Rear first, then front automatically"
+            else -> "Front first, then rear automatically"
         }
         Text(label, color = Color.White, modifier = Modifier.padding(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -105,7 +112,7 @@ internal fun CameraScreen(activity: ComponentActivity, single: Boolean, done: (C
             Button(
                 onClick = { shutter?.let { shoot(it) } },
                 enabled = shutter != null && !capturing && !failed,
-            ) { Text(if (single) "Take and send" else "Take photos") }
+            ) { Text(if (first == null) "Take and send" else "Take photos") }
         }
     }
 }

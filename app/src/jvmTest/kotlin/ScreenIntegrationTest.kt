@@ -23,7 +23,7 @@ class ScreenIntegrationTest {
 
     private val camera = object : Device {
         var failNextDecode = false
-        override suspend fun capture() = Capture(reaction(), reaction())
+        override suspend fun capture(first: Camera) = Capture(reaction(), reaction())
         override suspend fun reaction() = ByteArrayOutputStream().apply {
             ImageIO.write(BufferedImage(5, 6, BufferedImage.TYPE_INT_RGB), "jpeg", this)
         }.toByteArray()
