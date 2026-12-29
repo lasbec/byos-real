@@ -344,8 +344,8 @@ private fun FriendRow(model: Community, link: Relationship) {
 private fun ReplyForm(model: Community) {
     OutlinedTextField(model.comment, { model.comment = it }, Modifier.fillMaxWidth(), label = { Text("Comment") },
         leadingIcon = {
-            IconButton(model::sendReaction, enabled = !model.busy && model.pendingReaction == null) {
-                Icon(Icons.Rounded.CameraAlt, "Send reaction")
+            IconButton(model::captureReaction, enabled = !model.busy && model.pendingReaction == null) {
+                Icon(Icons.Rounded.CameraAlt, "Take a photo comment")
             }
         },
         trailingIcon = {
@@ -354,11 +354,21 @@ private fun ReplyForm(model: Community) {
             }
         })
     model.pendingReaction?.let { jpeg ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Photo(model, jpeg, "Unsent reaction", Modifier.size(56.dp).clip(CircleShape), maxDimension = 384) { jpeg }
-            TextButton(model::sendReaction, enabled = !model.busy) { Text("Retry reaction") }
-            TextButton(model::discardReaction, enabled = !model.busy) { Text("Discard") }
-        }
+        AlertDialog(
+            onDismissRequest = { if (!model.busy) model.discardReaction() },
+            title = { Text("Photo comment") },
+            text = {
+                Photo(model, jpeg, "Unsent photo", Modifier.fillMaxWidth().aspectRatio(1f).clip(CircleShape),
+                    maxDimension = 640) { jpeg }
+            },
+            confirmButton = { Button(model::sendReaction, enabled = !model.busy) { Text("Send") } },
+            dismissButton = {
+                Row {
+                    TextButton(model::discardReaction, enabled = !model.busy) { Text("Discard") }
+                    TextButton(model::captureReaction, enabled = !model.busy) { Text("Retake") }
+                }
+            },
+        )
     }
 }
 

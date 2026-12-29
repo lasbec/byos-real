@@ -284,10 +284,13 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         if (comment == text) comment = ""
     }
 
+    fun captureReaction() = launch {
+        device.reaction()?.let { pendingReaction = it }
+    }
+
     fun sendReaction() = launch {
         val post = checkNotNull(selected)
-        val photo = pendingReaction ?: device.reaction() ?: return@launch
-        pendingReaction = photo
+        val photo = pendingReaction ?: return@launch
         replies = replies + client.react(post.id, photo)
         pendingReaction = null
     }

@@ -12,6 +12,8 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -57,7 +59,7 @@ internal fun CameraScreen(activity: ComponentActivity, first: Camera?, foregroun
             override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                 scope.launch {
                     try {
-                        val jpeg = withContext(Dispatchers.Default) { normalize(bytes.toByteArray()) }
+                        val jpeg = withContext(Dispatchers.Default) { normalize(bytes.toByteArray(), sequence.selfie) }
                         sequence.saved(jpeg, done)
                     } catch (cancelled: CancellationException) {
                         throw cancelled
@@ -115,7 +117,10 @@ internal fun CameraScreen(activity: ComponentActivity, first: Camera?, foregroun
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         key(view) {
-            AndroidView(factory = { view }, modifier = Modifier.fillMaxWidth().weight(1f))
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                val frame = if (sequence.selfie) Modifier.aspectRatio(1f).clip(CircleShape) else Modifier.fillMaxSize()
+                AndroidView(factory = { view }, modifier = frame)
+            }
         }
         val label = when {
             sequence.failed -> "Camera unavailable. Try again."
@@ -142,12 +147,13 @@ internal fun CameraScreen(activity: ComponentActivity, first: Camera?, foregroun
     }
 }
 
-private fun normalize(input: ByteArray): ByteArray {
+private fun normalize(input: ByteArray, mirror: Boolean): ByteArray {
     val orientation = ExifInterface(input.inputStream())
     val source = reducedBitmap(input)
     val transform = Matrix().apply {
         if (orientation.isFlipped) postScale(-1f, 1f)
         postRotate(orientation.rotationDegrees.toFloat())
+        if (mirror) postScale(-1f, 1f)
     }
     val photo = Bitmap.createBitmap(source, 0, 0, source.width, source.height, transform, true)
     return ByteArrayOutputStream().use { out ->
