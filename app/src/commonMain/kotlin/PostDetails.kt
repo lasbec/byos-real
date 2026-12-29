@@ -1,6 +1,8 @@
 package byosreal
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -24,7 +26,9 @@ internal fun PostDetails(model: Community, post: Post) {
     if (post.title.isNotBlank()) Text(post.title, style = MaterialTheme.typography.titleLarge)
     if (post.author == model.username) {
         var input by remember(post) { mutableStateOf<String?>(null) }
-        TextButton({ input = post.title }, enabled = !model.busy) { Text("Edit title") }
+        IconButton({ input = post.title }, enabled = !model.busy) {
+            Icon(Icons.Rounded.Edit, "Edit title")
+        }
         input?.let { title ->
             AlertDialog(
                 onDismissRequest = { input = null },

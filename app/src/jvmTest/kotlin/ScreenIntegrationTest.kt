@@ -126,6 +126,9 @@ class ScreenIntegrationTest {
             ui.runOnIdle { camera.failNextDecode = true }
             ui.onNodeWithText("Post now").performClick()
             waitFor("Comments and reactions")
+            ui.onNodeWithContentDescription("Edit title").performClick()
+            ui.onNodeWithText("Edit title").assertIsDisplayed()
+            ui.onNodeWithText("Cancel").performClick()
             val retry = hasContentDescription("Retry loading", substring = true)
             ui.waitUntil(7_000) { ui.onAllNodes(retry).fetchSemanticsNodes().isNotEmpty() }
             ui.onNode(retry).performClick()
