@@ -46,3 +46,10 @@ func TestAdminAccess(t *testing.T) {
 	post(home, "logout", "", cookie, 303)
 	post(home, "suspend", "", cookie, 401)
 }
+
+func TestMediaSpaceWarning(t *testing.T) {
+	const gib = 1 << 30
+	if !lowSpace(gib-1, 4*gib) || !lowSpace(2*gib, 100*gib) || lowSpace(5*gib, 100*gib) {
+		t.Fatal("warn below one GiB or five percent available")
+	}
+}

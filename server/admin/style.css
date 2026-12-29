@@ -55,3 +55,5 @@ button:hover { filter: brightness(.92) }
   article { font-size: .75rem; padding: .75rem }
   strong { font-size: 1.15rem }
 }
+article[role=alert] { margin-bottom: 1.4rem; background: #fff1ed; border-color: #efb6a8 }
+.metrics article { min-width: 0; overflow-wrap: anywhere }

@@ -23,8 +23,11 @@
   <div class="metrics">
     <article>Members<strong>{{len .Members}}</strong></article>
     <article>Saved posts<strong>{{.Count}}</strong></article>
-    <article>Photo storage<strong>{{.Storage}}</strong></article>
+    <article>Photo storage<strong>{{.Storage}}</strong><small>{{.FreeSpace}}</small></article>
   </div>
+  {{if .LowSpace}}
+  <article role="alert">Photo storage is running low. Free up space or expand the volume before uploads fail.</article>
+  {{end}}
   <div class="columns">
     <div>
       <section id="members">

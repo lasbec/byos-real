@@ -164,6 +164,8 @@ type adminPage struct {
 	Posts       []Post
 	Count       int
 	Storage     string
+	FreeSpace   string
+	LowSpace    bool
 	Settings    communitySettings
 }
 
@@ -232,7 +234,18 @@ func (s *server) renderAdmin(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	page.Storage = fmt.Sprintf("%.1f MiB", float64(size)/(1<<20))
+	available, total, err := mediaSpace(s.media)
+	if err != nil || total == 0 {
+		page.FreeSpace = "Free space unavailable"
+	} else {
+		page.FreeSpace = fmt.Sprintf("%.1f GiB available", float64(available)/(1<<30))
+		page.LowSpace = lowSpace(available, total)
+	}
 	return dashboard.Execute(w, page)
+}
+
+func lowSpace(available, total uint64) bool {
+	return available < 1<<30 || available < total/20
 }
 
 func (s *server) changeCommunity(r *http.Request, action string) error {
