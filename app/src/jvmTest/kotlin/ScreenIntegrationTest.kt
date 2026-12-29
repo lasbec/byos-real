@@ -40,6 +40,32 @@ class ScreenIntegrationTest {
     }
 
     @Test
+    fun scanningAcceptsOriginsAndInvitationsAndCancelPreservesInput() {
+        val scans = mutableListOf("https://home.test", null, "https://home.test/join#code")
+        val scanner = object : Device by camera {
+            override val supportsScan = true
+            override suspend fun scan() = scans.removeAt(0)
+        }
+        val engine = MockEngine { error("Scan should wait for confirmation") }
+        val client = ByosClient(engine)
+        try {
+            ui.setContent { ByosApp(client, scanner, foreground = false, darkTheme = false) }
+            val scan = ui.onNodeWithText("Scan server or invitation")
+            scan.performScrollTo().performClick()
+            waitFor("https://home.test")
+            scan.performScrollTo().performClick()
+            ui.waitForIdle()
+            ui.onNodeWithText("https://home.test").assertExists()
+            scan.performScrollTo().performClick()
+            waitFor("Review invitation")
+            ui.onNodeWithText("https://home.test/join#code").assertExists()
+        } finally {
+            client.close()
+            engine.close()
+        }
+    }
+
+    @Test
     fun reviewAnInvitationAfterReconnectingOnASmallScreen() {
         var requests = 0
         val engine = MockEngine { request ->

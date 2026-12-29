@@ -31,6 +31,10 @@ Gradle 8.14.3. Point `ANDROID_HOME` at the SDK. From `app/` run these commands.
   If another account is active, sign out to review the incoming invitation.
   Confirm the origin before creating an account. Allow camera access for capture and notifications for reminders.
 
+The fullscreen QR scanner uses ZXing with a SurfaceView, as in its
+[embedding guide](https://github.com/journeyapps/zxing-android-embedded/blob/master/EMBEDDING.md).
+Check both payload types and cancel with Back before testing for yellow artifacts on a Pixel 9a.
+
 If you decline camera or notification access, the app offers a shortcut to system settings.
 You can still paste an invitation without camera access. Android Back closes a photo preview or conversation.
 
