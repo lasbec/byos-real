@@ -1,0 +1,38 @@
+name: byosreal
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: byos
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set a random hexadecimal DB_PASSWORD}
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "byos"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  server:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://byos:${DB_PASSWORD}@db:5432/byos?sslmode=disable
+      FRIENDS_ONLY: ${FRIENDS_ONLY:-true}
+      TIMEZONE: ${TIMEZONE:-UTC}
+      START_HOUR: ${START_HOUR:-9}
+      END_HOUR: ${END_HOUR:-21}
+      WINDOW_SECONDS: ${WINDOW_SECONDS:-120}
+    volumes:
+      - photos:/photos
+    ports:
+      - "127.0.0.1:${LOCAL_PORT:-8080}:8080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+volumes:
+  database:
+  photos:

@@ -1,0 +1,15 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    command: ["caddy", "reverse-proxy", "--from", "${DOMAIN:?Set DOMAIN}", "--to", "server:8080"]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - certificates:/data
+      - config:/config
+    depends_on: [server]
+    restart: unless-stopped
+volumes:
+  certificates:
+  config:

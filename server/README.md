@@ -21,3 +21,25 @@ Set `MEDIA_DIR` to a private, persistent directory (default `media`). Never serv
 Stop the server to back up PostgreSQL and media together. Operators must provision and monitor disk space.
 At 2 MiB per photo, 20 daily contributors use about 2.4 GiB per month before backups and database overhead.
 Deletion removes access immediately. Interrupted file cleanup retries automatically.
+
+## Docker Compose
+
+Install Docker Engine with Compose on an AMD64 or ARM64 host. From this directory, create a private `.env`
+once. Keep its credentials for the lifetime of the database volume.
+
+```sh
+(umask 077; set -C; echo "DB_PASSWORD=$(openssl rand -hex 32)" > .env)
+docker compose up -d --build
+docker compose exec -T server byosreal create-user alice < password-file
+```
+
+Set optional settings in `.env`. The app listens behind your HTTPS proxy at `127.0.0.1:8080`.
+Use `LOCAL_PORT` to change the host port. Allow 11 MiB requests. Forward the complete path without caching.
+For automatic HTTPS, point a DNS name to this host, open ports 80 and 443, set `DOMAIN` to that name and
+use `docker compose -f compose.yaml -f compose.caddy.yaml up -d --build` instead.
+Use the same file flags for subsequent commands. Check startup with `docker compose logs server`.
+
+Back up the `photos` and `database` volumes with the services stopped, plus the private `.env`.
+Restore both volumes from the same snapshot with the same PostgreSQL major version.
+Check available space on the Docker data filesystem. Keep encrypted backups on a separate device.
+`docker compose down` keeps volumes. Adding `--volumes` destroys stored data.
