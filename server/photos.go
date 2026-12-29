@@ -44,7 +44,7 @@ func sanitize(raw []byte) ([]byte, error) {
 	return clean.Bytes(), nil
 }
 
-func parsePhotos(reader *multipart.Reader, title *string, fields ...string) (map[string][]byte, error) {
+func parsePhotos(reader *multipart.Reader, metadata map[string]*string, fields ...string) (map[string][]byte, error) {
 	photos := make(map[string][]byte, len(fields))
 	for _, name := range fields {
 		photos[name] = nil
@@ -58,13 +58,13 @@ func parsePhotos(reader *multipart.Reader, title *string, fields ...string) (map
 			return nil, status(400)
 		}
 		camera := part.FormName()
-		if camera == "title" && title != nil {
+		if value, ok := metadata[camera]; ok {
 			data, err := io.ReadAll(io.LimitReader(part, 257))
-			if err != nil || !validTitle(string(data)) {
+			if err != nil || len(data) > 256 {
 				return nil, status(400)
 			}
-			*title = string(data)
-			title = nil
+			*value = string(data)
+			delete(metadata, camera)
 			continue
 		}
 		if data, ok := photos[camera]; !ok || data != nil || part.Header.Get("Content-Type") != "image/jpeg" {
@@ -93,7 +93,11 @@ func (s *server) publish(w http.ResponseWriter, r *http.Request, member string) 
 		return status(400)
 	}
 	var title string
-	return s.upload(w, r, &title, []string{"front", "rear"}, func(tx pgx.Tx, id string, received time.Time) (any, error) {
+	metadata := map[string]*string{"title": &title}
+	return s.upload(w, r, metadata, []string{"front", "rear"}, func(tx pgx.Tx, id string, received time.Time) (any, error) {
+		if !validTitle(title) {
+			return nil, status(400)
+		}
 		ctx := r.Context()
 		current, err := currentPrompt(ctx, tx, received)
 		if err != nil {
@@ -122,7 +126,7 @@ func (s *server) publish(w http.ResponseWriter, r *http.Request, member string) 
 
 type saveUpload func(pgx.Tx, string, time.Time) (any, error)
 
-func (s *server) upload(w http.ResponseWriter, r *http.Request, title *string, fields []string, save saveUpload) error {
+func (s *server) upload(w http.ResponseWriter, r *http.Request, metadata map[string]*string, fields []string, save saveUpload) error {
 	select {
 	case s.uploads <- struct{}{}:
 		defer func() { <-s.uploads }()
@@ -143,7 +147,7 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request, title *string, f
 	if err != nil {
 		return status(400)
 	}
-	photos, err := parsePhotos(parts, title, fields...)
+	photos, err := parsePhotos(parts, metadata, fields...)
 	if err != nil {
 		return err
 	}
