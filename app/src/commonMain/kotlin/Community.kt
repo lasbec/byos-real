@@ -34,6 +34,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         private set
     var friends by mutableStateOf(emptyList<Relationship>())
         private set
+    var friendName by mutableStateOf("")
     var memories by mutableStateOf(emptyList<Memory>())
         private set
     var more by mutableStateOf(false)
@@ -46,6 +47,9 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
     var selected by mutableStateOf<Post?>(null)
         private set
     var replies by mutableStateOf(emptyList<Reply>())
+        private set
+    var comment by mutableStateOf("")
+    var pendingReaction by mutableStateOf<ByteArray?>(null)
         private set
     var draft by mutableStateOf<Capture?>(null)
         private set
@@ -104,7 +108,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
     }
 
     private fun applyUpdates(updates: Updates) {
-        if (updates.current != today?.current) draft = null
+        if (updates.current != today?.current || updates.unlocked) draft = null
         if (selected !in updates.posts) closePost()
         today = updates
         device.schedule(updates.upcoming)
@@ -136,6 +140,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
 
     fun friend(name: String, approve: Boolean) = launch {
         client.setFriend(name, approve)
+        if (approve && friendName == name) friendName = ""
         friends = client.friends()
         applyUpdates(client.refresh())
     }
@@ -148,7 +153,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
 
     fun loadMore() = launch { loadPage(memories.lastOrNull()?.start) }
 
-    fun capture() = launch { draft = device.capture() }
+    fun capture() = launch { device.capture()?.let { draft = it } }
 
     fun discard() {
         draft = null
@@ -177,17 +182,27 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
     fun closePost() {
         selected = null
         replies = emptyList()
+        comment = ""
+        pendingReaction = null
     }
 
-    fun reply(text: String?) = launch {
+    fun sendComment() = launch {
         val post = checkNotNull(selected)
-        if (text == null) {
-            val photo = device.reaction() ?: return@launch
-            client.react(post.id, photo)
-        } else {
-            client.comment(post.id, text)
-        }
-        replies = client.replies(post.id)
+        val text = comment
+        replies = replies + client.comment(post.id, text)
+        if (comment == text) comment = ""
+    }
+
+    fun sendReaction() = launch {
+        val post = checkNotNull(selected)
+        val photo = pendingReaction ?: device.reaction() ?: return@launch
+        pendingReaction = photo
+        replies = replies + client.react(post.id, photo)
+        pendingReaction = null
+    }
+
+    fun discardReaction() {
+        pendingReaction = null
     }
 
     fun remove(reply: Reply) = launch {
@@ -212,6 +227,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         memories = emptyList()
         profile = null
         friends = emptyList()
+        friendName = ""
         more = false
         discard()
         closePost()

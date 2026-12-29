@@ -3,10 +3,13 @@ package byosreal
 import androidx.compose.ui.graphics.ImageBitmap
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.job
 import kotlinx.coroutines.test.runTest
@@ -25,9 +28,10 @@ class CommunityTest {
                 else -> error("Unexpected request")
             }
         }
+        var next: Capture? = Capture(byteArrayOf(1), byteArrayOf(2))
         var scheduled = emptyList<Prompt>()
         val device = object : Device {
-            override suspend fun capture() = Capture(byteArrayOf(1), byteArrayOf(2))
+            override suspend fun capture() = next
             override suspend fun reaction(): ByteArray? = null
             override suspend fun decode(jpeg: ByteArray): ImageBitmap = error("No photos")
             override fun schedule(prompts: List<Prompt>) { scheduled = prompts }
@@ -39,7 +43,11 @@ class CommunityTest {
             assertEquals(listOf(Prompt(200, 320)), scheduled)
             community.capture()
             coroutineContext.job.children.toList().joinAll()
-            assertNotNull(community.draft)
+            val original = assertNotNull(community.draft)
+            next = null
+            community.capture()
+            coroutineContext.job.children.toList().joinAll()
+            assertSame(original, community.draft)
             current = 20
             community.refresh()
             coroutineContext.job.children.toList().joinAll()
@@ -49,6 +57,80 @@ class CommunityTest {
             assertNull(community.today)
             assertEquals("", community.server)
             assertEquals(emptyList(), scheduled)
+        }
+        engine.close()
+    }
+
+    @Test
+    fun failedSubmissionsKeepDraftsUntilSuccessOrSessionLoss() = runTest {
+        val id = "12345678-1234-1234-1234-123456789012"
+        var offline = true
+        var revoked = false
+        val engine = MockEngine { request ->
+            when {
+                revoked -> respond("", HttpStatusCode.Unauthorized)
+                request.url.segments.last() == "session" -> respond("""{"token":"test"}""")
+                request.url.segments.last() == "updates" -> respond(
+                    """{"current":{"start":10,"deadline":130},"upcoming":[],
+                        "unlocked":true,"posts":[{"id":"$id","author":"alice","late":false}]}""",
+                )
+                request.method == HttpMethod.Get -> respond("[]")
+                offline -> respond("", HttpStatusCode.ServiceUnavailable)
+                request.method == HttpMethod.Put -> respond("", HttpStatusCode.NoContent)
+                else -> respond("""{"id":"$id","author":"alice","text":"hello"}""", HttpStatusCode.Created)
+            }
+        }
+        var captures = 0
+        val device = object : Device {
+            override suspend fun capture(): Capture? = null
+            override suspend fun reaction() = byteArrayOf((++captures).toByte())
+            override suspend fun decode(jpeg: ByteArray): ImageBitmap = error("No photos")
+            override fun schedule(prompts: List<Prompt>) = Unit
+        }
+        suspend fun finish() = coroutineContext.job.children.toList().joinAll()
+        ByosClient(engine).use { client ->
+            val community = Community(client, device, this)
+            community.signIn("https://home.test", "alice", "password")
+            finish()
+            community.friendName = "bob"
+            community.friend("bob", true)
+            finish()
+            assertEquals("bob", community.friendName)
+            community.openPost(checkNotNull(community.today).posts.single())
+            finish()
+            community.comment = "hello"
+            community.sendComment()
+            finish()
+            assertEquals("hello", community.comment)
+            community.sendReaction()
+            finish()
+            assertNotNull(community.pendingReaction)
+            offline = false
+            community.sendComment()
+            finish()
+            assertEquals("", community.comment)
+            assertEquals("hello", community.replies.single().text)
+            community.sendReaction()
+            finish()
+            assertEquals(1, captures)
+            assertNull(community.pendingReaction)
+            community.friend("bob", true)
+            finish()
+            assertEquals("", community.friendName)
+
+            community.comment = "private"
+            community.friendName = "carol"
+            offline = true
+            community.sendReaction()
+            finish()
+            assertNotNull(community.pendingReaction)
+            revoked = true
+            community.refresh()
+            finish()
+            assertNull(community.pendingReaction)
+            assertEquals("", community.comment)
+            assertEquals("", community.friendName)
+            assertNull(community.today)
         }
         engine.close()
     }

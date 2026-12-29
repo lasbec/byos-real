@@ -206,11 +206,11 @@ private fun Photo(model: Community, id: Any?, label: String, modifier: Modifier,
 
 @Composable
 private fun AddFriend(model: Community) {
-    var name by remember { mutableStateOf("") }
-    OutlinedTextField(name, { name = it.trim() }, Modifier.fillMaxWidth(),
+    val name = model.friendName
+    OutlinedTextField(name, { model.friendName = it.trim() }, Modifier.fillMaxWidth(),
         label = { Text("Friend's username") }, singleLine = true,
         trailingIcon = {
-            IconButton({ model.friend(name, true); name = "" }, enabled = name.isNotEmpty() && !model.busy) {
+            IconButton({ model.friend(name, true) }, enabled = name.isNotEmpty() && !model.busy) {
                 Icon(Icons.Rounded.PersonAdd, "Send request")
             }
         })
@@ -254,16 +254,24 @@ private fun FriendRow(model: Community, link: Relationship) {
 
 @Composable
 private fun ReplyForm(model: Community) {
-    var text by remember { mutableStateOf("") }
-    OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("Comment") },
+    OutlinedTextField(model.comment, { model.comment = it }, Modifier.fillMaxWidth(), label = { Text("Comment") },
         leadingIcon = {
-            IconButton({ model.reply(null) }, enabled = !model.busy) { Icon(Icons.Rounded.CameraAlt, "Send reaction") }
+            IconButton(model::sendReaction, enabled = !model.busy && model.pendingReaction == null) {
+                Icon(Icons.Rounded.CameraAlt, "Send reaction")
+            }
         },
         trailingIcon = {
-            IconButton({ model.reply(text); text = "" }, enabled = !model.busy && text.isNotBlank()) {
+            IconButton(model::sendComment, enabled = !model.busy && model.comment.isNotBlank()) {
                 Icon(Icons.AutoMirrored.Rounded.Send, "Post comment")
             }
         })
+    model.pendingReaction?.let { jpeg ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Photo(model, jpeg, "Unsent reaction", Modifier.size(56.dp).clip(CircleShape)) { jpeg }
+            TextButton(model::sendReaction, enabled = !model.busy) { Text("Retry reaction") }
+            TextButton(model::discardReaction, enabled = !model.busy) { Text("Discard") }
+        }
+    }
 }
 
 @Composable
