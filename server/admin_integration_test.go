@@ -64,8 +64,12 @@ func TestAdminPages(t *testing.T) {
 		t.Fatal(err)
 	}
 	visit := adminBrowser(t, s)
-	first := visit("/admin?q=Member_", nil, 200)
-	for _, want := range []string{"Members<strong>27</strong>", "member_124", "members=2", "posts=2"} {
+	overview := visit("/admin", nil, 200)
+	if !strings.Contains(overview, "Members<strong>27</strong>") || strings.Contains(overview, "member_100") {
+		t.Fatal("wrong overview")
+	}
+	first := visit("/admin?view=members&q=Member_", nil, 200)
+	for _, want := range []string{"member_124", "members=2", "view=members"} {
 		if !strings.Contains(first, want) {
 			t.Fatalf("missing %q", want)
 		}
@@ -73,12 +77,12 @@ func TestAdminPages(t *testing.T) {
 	if strings.Contains(first, "member_125") || strings.Contains(first, "another") {
 		t.Fatal("unfiltered results")
 	}
-	second := visit("/admin?members=2&posts=2&q=member_", nil, 200)
+	second := visit("/admin?view=members&members=2&q=member_", nil, 200)
 	if !strings.Contains(second, "member_125") || strings.Contains(second, "member_100") {
 		t.Fatal("wrong second page")
 	}
-	target := visit("/admin?members=2&q=member_&other=discard", url.Values{"action": {"suspend"}, "name": {"member_125"}}, 303)
-	if target != "/admin?members=2&q=member_" {
+	target := visit("/admin?view=members&members=2&q=member_&other=discard", url.Values{"action": {"suspend"}, "name": {"member_125"}}, 303)
+	if target != "/admin?members=2&q=member_&view=members" {
 		t.Fatalf("lost filters %q", target)
 	}
 }
@@ -114,7 +118,7 @@ func TestAdminModeratesIndividualReplies(t *testing.T) {
 		t.Fatal(err)
 	}
 	visit := adminBrowser(t, s)
-	page := visit("/admin?q=bob", nil, 200)
+	page := visit("/admin?view=moderation&q=bob", nil, 200)
 	if !strings.Contains(page, "&lt;b&gt;hi&lt;/b&gt;") || !strings.Contains(page, "bob → alice") {
 		t.Fatal("missing reply or unescaped text")
 	}

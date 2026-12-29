@@ -76,6 +76,9 @@ func expiredAdmin(w http.ResponseWriter, r *http.Request) {
 	clearAdminCookie(w)
 	query := adminFilters(r.URL.Query())
 	query.Set("expired", "1")
+	if r.PathValue("camera") != "" {
+		query.Set("view", "moderation")
+	}
 	target := "/admin?" + query.Encode()
 	if r.Header.Get("HX-Request") == "true" {
 		w.Header().Set("HX-Redirect", target)
@@ -94,9 +97,11 @@ func (s *server) mountAdmin(mux *http.ServeMux) {
 	mux.HandleFunc("GET /join.js", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFileFS(w, r, assets, "admin/join.js")
 	})
-	mux.HandleFunc("GET /admin/style.css", func(w http.ResponseWriter, r *http.Request) {
-		http.ServeFileFS(w, r, assets, "admin/style.css")
-	})
+	for _, name := range []string{"style.css", "logo-standard.svg", "logo-icon.svg", "fonts/Erode-Semibold.ttf", "fonts/Recia-Regular.ttf"} {
+		mux.HandleFunc("GET /admin/"+name, func(w http.ResponseWriter, r *http.Request) {
+			http.ServeFileFS(w, r, assets, "admin/"+name)
+		})
+	}
 	secret := os.Getenv("ADMIN_TOKEN")
 	if len(secret) < 32 {
 		return
@@ -136,13 +141,13 @@ func (s *server) mountAdmin(mux *http.ServeMux) {
 		case "GET":
 			if !authenticated {
 				if r.URL.Query().Get("expired") == "1" {
-					return dashboard.Execute(w, adminPage{Error: "Session expired"})
+					return dashboard.Execute(w, adminPage{Host: r.Host, Error: "Session expired"})
 				}
 				if _, err := r.Cookie(adminCookie); err == nil || r.Header.Get("HX-Request") == "true" {
 					expiredAdmin(w, r)
 					return nil
 				}
-				return dashboard.Execute(w, adminPage{})
+				return dashboard.Execute(w, adminPage{Host: r.Host})
 			}
 			return s.renderAdmin(w, r)
 		case "POST":
@@ -158,7 +163,7 @@ func (s *server) mountAdmin(mux *http.ServeMux) {
 			case action == "login":
 				if subtle.ConstantTimeCompare(digest(secret), digest(r.PostForm.Get("token"))) != 1 {
 					w.WriteHeader(401)
-					return dashboard.Execute(w, adminPage{Error: "The administration key was rejected."})
+					return dashboard.Execute(w, adminPage{Host: r.Host, Error: "The administration key was rejected."})
 				}
 				admin.change(w, true)
 			case !authenticated:
@@ -196,11 +201,16 @@ type communitySettings struct {
 	Timezone                      string
 	Start, End, Window, Retention int
 }
+type moderatedPost struct {
+	ID, Author, Day string
+	Late            bool
+}
 type moderatedReply struct {
 	ID, Author, Recipient, Text, Sent string
 }
 type adminPage struct {
 	SignedIn    bool
+	View        string
 	Host        string
 	Invitations adminList[invitation]
 	Pending     []string
@@ -208,7 +218,7 @@ type adminPage struct {
 	Members     adminList[adminMember]
 	MemberCount int
 	Search      string
-	Posts       adminList[Post]
+	Posts       adminList[moderatedPost]
 	Replies     adminList[moderatedReply]
 	Count       int
 	Storage     string
@@ -228,39 +238,53 @@ func (s *server) renderAdmin(w http.ResponseWriter, r *http.Request) error {
 	}
 	filters := adminFilters(r.URL.Query())
 	page.Search = filters.Get("q")
-	page.Members, err = adminRows[adminMember](ctx, s.db, filters, "members", `
+	page.View = filters.Get("view")
+	switch page.View {
+	case "members":
+		page.Members, err = adminRows[adminMember](ctx, s.db, filters, "members", `
  SELECT name,suspended,count(p.id) FROM members LEFT JOIN posts p ON p.author=name
  WHERE NOT pending AND strpos(lower(name), lower($1))>0 GROUP BY name ORDER BY name LIMIT $2 OFFSET $3`)
-	if err != nil {
-		return err
-	}
-	page.Invitations, err = s.adminInvitations(ctx, filters)
-	if err != nil {
-		return err
-	}
-	pending, err := s.db.Query(ctx, "SELECT name FROM members WHERE pending ORDER BY name")
-	if err != nil {
-		return err
-	}
-	page.Pending, err = pgx.CollectRows(pending, pgx.RowTo[string])
-	if err != nil {
-		return err
-	}
-	page.Posts, err = adminRows[Post](ctx, s.db, filters, "posts", `
- SELECT id::text,author,late FROM posts WHERE strpos(lower(author), lower($1))>0
+		if err != nil {
+			return err
+		}
+		page.Invitations, err = s.adminInvitations(ctx, filters)
+		if err != nil {
+			return err
+		}
+		pending, err := s.db.Query(ctx, "SELECT name FROM members WHERE pending ORDER BY name")
+		if err != nil {
+			return err
+		}
+		page.Pending, err = pgx.CollectRows(pending, pgx.RowTo[string])
+		if err != nil {
+			return err
+		}
+	case "moderation":
+		page.Posts, err = adminRows[moderatedPost](ctx, s.db, filters, "posts", `
+ SELECT id::text,author,day::text,late FROM posts JOIN prompts ON start_at=prompt WHERE strpos(lower(author), lower($1))>0
  ORDER BY prompt DESC,author LIMIT $2 OFFSET $3`)
-	if err != nil {
-		return err
-	}
-	page.Replies, err = adminRows[moderatedReply](ctx, s.db, filters, "replies", `
+		if err != nil {
+			return err
+		}
+		page.Replies, err = adminRows[moderatedReply](ctx, s.db, filters, "replies", `
  SELECT r.id::text, author.author, parent.author, r.body, to_char(r.created AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI')
  FROM replies r JOIN posts author ON r.responder=author.id JOIN posts parent ON r.parent=parent.id
  WHERE strpos(lower(author.author),lower($1))>0 ORDER BY r.created DESC,r.id LIMIT $2 OFFSET $3`)
+		if err != nil {
+			return err
+		}
+	default:
+		err = s.storageUsage(ctx, &page)
+	}
 	if err != nil {
 		return err
 	}
+	return dashboard.Execute(w, page)
+}
+
+func (s *server) storageUsage(ctx context.Context, page *adminPage) error {
 	var size int64
-	err = filepath.WalkDir(s.media, func(path string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(s.media, func(path string, d fs.DirEntry, err error) error {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
@@ -290,7 +314,7 @@ func (s *server) renderAdmin(w http.ResponseWriter, r *http.Request) error {
 		page.FreeSpace = fmt.Sprintf("%.1f GiB available", float64(available)/(1<<30))
 		page.LowSpace = lowSpace(available, total)
 	}
-	return dashboard.Execute(w, page)
+	return nil
 }
 
 func lowSpace(available, total uint64) bool {

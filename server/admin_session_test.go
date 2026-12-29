@@ -63,15 +63,15 @@ func TestExpiredAdminSession(t *testing.T) {
 		{"suspend", true, 204, "HX-Redirect"},
 	} {
 		now = now.Add(time.Hour)
-		res := request("/admin?members=3&q=ann&next=https://other.test", tc.action, tc.hx, tc.want)
+		res := request("/admin?view=members&members=3&q=ann&next=https://other.test", tc.action, tc.hx, tc.want)
 		path := res.Header().Get(tc.header)
-		if path != "/admin?expired=1&members=3&q=ann" || cookie != nil {
+		if path != "/admin?expired=1&members=3&q=ann&view=members" || cookie != nil {
 			t.Fatalf("unexpected expiry response %v", res.Header())
 		}
 		if !strings.Contains(request(path, "", false, 200).Body.String(), "Session expired") {
 			t.Fatal("missing expiry notice")
 		}
-		if got := request(path, "login", false, 303).Header().Get("Location"); got != "/admin?members=3&q=ann" {
+		if got := request(path, "login", false, 303).Header().Get("Location"); got != "/admin?members=3&q=ann&view=members" {
 			t.Fatalf("wrong page after sign-in %q", got)
 		}
 	}

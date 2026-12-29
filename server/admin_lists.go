@@ -20,6 +20,9 @@ type adminList[T any] struct {
 
 func adminFilters(query url.Values) url.Values {
 	filters := url.Values{}
+	if view := query.Get("view"); view == "members" || view == "moderation" {
+		filters.Set("view", view)
+	}
 	if search := strings.TrimSpace(query.Get("q")); search != "" && len(search) <= 160 {
 		filters.Set("q", search)
 	}

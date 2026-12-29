@@ -4,49 +4,60 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="htmx-config" content='{"allowEval":false,"includeIndicatorStyles":false,"historyCacheSize":0}'>
-  <title>ByosReal · Administration</title>
+  <title>Byos-Real · Administration</title>
+  <link rel="icon" href="/admin/logo-icon.svg">
   <link rel="stylesheet" href="/admin/style.css">
   <script src="/admin/htmx.min.js" defer></script>
 </head>
 <body hx-history="false">
-<header><div class="wrap bar">
-  <a href="/admin" class="brand"><i></i>ByosReal</a>
-  {{if .SignedIn}}
-  <nav><a href="#members">Members</a><a href="#posts">Photos</a><a href="#replies">Replies</a><a href="#settings">Settings</a></nav>
-  <form method="post"><button class="quiet" name="action" value="logout">Sign out</button></form>
-  {{else}}<span>Server administration</span>{{end}}
-</div></header>
 {{if .SignedIn}}
+<header><div class="wrap bar">
+  <a href="/admin" class="brand"><img src="/admin/logo-standard.svg" alt="Byos-Real"></a>
+  <nav aria-label="Administration">
+    <a href="/admin" {{if not .View}}aria-current="page"{{end}}>Overview &amp; settings</a>
+    <a href="/admin?view=members" {{if eq .View "members"}}aria-current="page"{{end}}>Members &amp; invitations</a>
+    <a href="/admin?view=moderation" {{if eq .View "moderation"}}aria-current="page"{{end}}>Moderation</a>
+  </nav>
+  <form method="post"><button class="quiet" name="action" value="logout">Sign out</button></form>
+</div></header>
 <main class="wrap">
-  <p class="label">Server overview</p>
-  <h1>Community</h1>
-  <div class="metrics">
-    <article>Members<strong>{{.MemberCount}}</strong></article>
-    <article>Saved posts<strong>{{.Count}}</strong></article>
-    <article>Photo storage<strong>{{.Storage}}</strong><small>{{.FreeSpace}}</small></article>
+  <div class="heading">
+    <h1>{{if eq .View "members"}}Members &amp; invitations{{else if eq .View "moderation"}}Moderation{{else}}Overview &amp; settings{{end}}</h1>
+    <p>{{.Host}}</p>
   </div>
-  {{if .LowSpace}}
-  <article role="alert">Photo storage is running low. Free up space or expand the volume before uploads fail.</article>
+  {{if .View}}
+  <form class="buttons search" method="get" action="/admin">
+    <input type="hidden" name="view" value="{{.View}}">
+    <label>Filter by username<input name="q" type="search" maxlength="40" value="{{.Search}}"></label>
+    <button>Search</button>
+    {{if .Search}}<a href="/admin?view={{.View}}">Clear</a>{{end}}
+  </form>
   {{end}}
+  {{if eq .View "members"}}
   <div class="columns">
-    <div>
+    <div class="stack">
       <section id="members">
         <h2>Members</h2>
-        <form class="buttons search" method="get" action="/admin#members">
-          <label>Filter by username<input name="q" type="search" maxlength="40" value="{{.Search}}"></label>
-          <button>Search</button>
-          {{if .Search}}<a href="/admin#members">Clear</a>{{end}}
-        </form>
-        {{range .Members.Items}}
-        <div class="row">
-          <div class="name">{{.Name}}<small>{{if .Suspended}}Suspended · {{end}}{{.Count}} posts</small></div>
-          <form method="post" hx-boost="true" hx-swap="outerHTML" hx-target="#members" hx-select="#members">
-            <input type="hidden" name="name" value="{{.Name}}">
-            {{if .Suspended}}<button name="action" value="restore">Restore</button>
-            {{else}}<button class="quiet" name="action" value="suspend"
-              hx-confirm="Suspend {{.Name}} and revoke all sessions?">Suspend</button>{{end}}
-          </form>
-        </div>
+        {{if .Members.Items}}
+        <table>
+          <thead><tr><th>Username</th><th>Posts</th><th>Access</th></tr></thead>
+          <tbody>
+          {{range .Members.Items}}
+          <tr>
+            <td>{{.Name}}{{if .Suspended}}<small>Suspended</small>{{end}}</td>
+            <td>{{.Count}} posts</td>
+            <td>
+              <form method="post" hx-boost="true">
+                <input type="hidden" name="name" value="{{.Name}}">
+                {{if .Suspended}}<button name="action" value="restore">Restore</button>
+                {{else}}<button class="quiet" name="action" value="suspend"
+                  hx-confirm="Suspend {{.Name}} and revoke all sessions?">Suspend</button>{{end}}
+              </form>
+            </td>
+          </tr>
+          {{end}}
+          </tbody>
+        </table>
         {{else}}<p>{{if .Search}}No matching members.{{else}}No members yet. Create the first account below.{{end}}</p>{{end}}
         {{template "pages" .Members}}
         <details>
@@ -62,8 +73,8 @@
           </form>
         </details>
       </section>
-      <section id="access">
-        <h2>Registration</h2>
+      {{if .Pending}}<section id="access">
+        <h2>Waiting for approval</h2>
         {{range .Pending}}
         <form class="row" method="post">
           <input type="hidden" name="name" value="{{.}}">
@@ -74,83 +85,124 @@
           </div>
         </form>
         {{end}}
-      </section>
-      {{template "invitations" .}}
-      <section id="posts">
-        <h2>Recent photos</h2>
-        <p>Deleting a post removes both photos permanently.</p>
+      </section>{{end}}
+    </div>
+    {{template "invitations" .}}
+  </div>
+  {{else if eq .View "moderation"}}
+  <div class="columns">
+    <section id="posts">
+      <h2>Recent photos</h2>
+      <p>Deleting a post removes both photos permanently.</p>
+      {{if .Posts.Items}}
+      <table>
+        <thead><tr><th>Author</th><th>Photos</th><th>Actions</th></tr></thead>
+        <tbody>
         {{range .Posts.Items}}
-        <div class="row">
-          <div class="name">{{.Author}}<small>{{if .Late}}Late · {{end}}
+        <tr>
+          <td>{{.Author}}<small>{{.Day}}{{if .Late}} · Late{{end}}</small></td>
+          <td>
             <a href="/admin/photos/{{.ID}}/front" target="_blank" rel="noopener">Front photo</a> ·
             <a href="/admin/photos/{{.ID}}/rear" target="_blank" rel="noopener">Rear photo</a>
-          </small></div>
-          <form method="post" hx-boost="true" hx-confirm="Permanently remove both photos?">
-            <input type="hidden" name="id" value="{{.ID}}">
-            <button class="quiet danger" name="action" value="delete">Delete</button>
-          </form>
-        </div>
-        {{else}}<p>No posts found.</p>{{end}}
-        {{template "pages" .Posts}}
-      </section>
-      <section id="replies">
-        <h2>Comments and reactions</h2>
+          </td>
+          <td>
+            <form method="post" hx-boost="true">
+              <input type="hidden" name="id" value="{{.ID}}">
+              <button class="quiet danger" name="action" value="delete"
+                hx-confirm="Permanently remove both photos?">Delete post</button>
+            </form>
+          </td>
+        </tr>
+        {{end}}
+        </tbody>
+      </table>
+      {{else}}<p>No posts found.</p>{{end}}
+      {{template "pages" .Posts}}
+    </section>
+    <section id="replies">
+      <h2>Comments and reactions</h2>
+      {{if .Replies.Items}}
+      <table>
+        <thead><tr><th>Conversation</th><th>Reply</th><th>Actions</th></tr></thead>
+        <tbody>
         {{range .Replies.Items}}
-        <div class="row">
-          <div class="name">{{.Author}} → {{.Recipient}}
-            <small>{{.Sent}} UTC</small>
-            {{if .Text}}<p>{{.Text}}</p>{{else}}
+        <tr>
+          <td>{{.Author}} → {{.Recipient}}<small>{{.Sent}} UTC</small></td>
+          <td>
+            {{if .Text}}{{.Text}}{{else}}
             <a href="/admin/photos/{{.ID}}/reaction" target="_blank" rel="noopener">View photo reaction</a>
             {{end}}
-          </div>
-          <form method="post" hx-boost="true" hx-confirm="Permanently remove this reply?">
-            <input type="hidden" name="id" value="{{.ID}}">
-            <button class="quiet danger" name="action" value="delete-reply">Delete</button>
-          </form>
-        </div>
-        {{else}}<p>No replies found.</p>{{end}}
-        {{template "pages" .Replies}}
-      </section>
-    </div>
+          </td>
+          <td>
+            <form method="post" hx-boost="true" hx-confirm="Permanently remove this reply?">
+              <input type="hidden" name="id" value="{{.ID}}">
+              <button class="quiet danger" name="action" value="delete-reply">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {{end}}
+        </tbody>
+      </table>
+      {{else}}<p>No replies found.</p>{{end}}
+      {{template "pages" .Replies}}
+    </section>
+  </div>
+  {{else}}
+  <div class="metrics">
+    <span>Members<strong>{{.MemberCount}}</strong></span>
+    <span>Saved posts<strong>{{.Count}}</strong></span>
+    <span>Photo storage<strong>{{.Storage}}</strong><small>{{.FreeSpace}}</small></span>
+  </div>
+  {{if .LowSpace}}
+  <p role="alert">Photo storage is running low. Free up space or expand the volume before uploads fail.</p>
+  {{end}}
+  <div>
     <section id="settings">
       <h2>Server settings</h2>
-      <form method="post" class="stack">
-        {{with .Settings}}
-        <label>Registration policy
-          <select name="registration">
-            <option value="invite" {{if eq .Registration "invite"}}selected{{end}}>Invitation only</option>
-            <option value="approval" {{if eq .Registration "approval"}}selected{{end}}>Administrator approval</option>
-            <option value="open" {{if eq .Registration "open"}}selected{{end}}>Open</option>
-            <option value="closed" {{if eq .Registration "closed"}}selected{{end}}>Created by administrators</option>
-          </select>
-        </label>
-        <label>Feed visibility
-          <select name="visibility">
-            <option value="friends" {{if .FriendsOnly}}selected{{end}}>Friends only</option>
-            <option value="everyone" {{if not .FriendsOnly}}selected{{end}}>All members</option>
-          </select>
-        </label>
-        <label>Time zone<input name="timezone" required value="{{.Timezone}}"></label>
-        <div class="buttons">
-          <label>Start hour<input type="number" required name="start" min="0" max="23" value="{{.Start}}"></label>
-          <label>End hour<input type="number" required name="end" min="1" max="24" value="{{.End}}"></label>
+      <form method="post" class="columns">
+        <div class="stack">
+          {{with .Settings}}
+          <label>Registration policy
+            <select name="registration">
+              <option value="invite" {{if eq .Registration "invite"}}selected{{end}}>Invitation only</option>
+              <option value="approval" {{if eq .Registration "approval"}}selected{{end}}>Administrator approval</option>
+              <option value="open" {{if eq .Registration "open"}}selected{{end}}>Open</option>
+              <option value="closed" {{if eq .Registration "closed"}}selected{{end}}>Created by administrators</option>
+            </select>
+          </label>
+          <label>Feed visibility
+            <select name="visibility">
+              <option value="friends" {{if .FriendsOnly}}selected{{end}}>Friends only</option>
+              <option value="everyone" {{if not .FriendsOnly}}selected{{end}}>All members</option>
+            </select>
+          </label>
+          <h2>Photo storage</h2>
+          <label>Days to keep photos<input type="number" name="retention" min="0" required value="{{.Retention}}"></label>
+          <small>Zero keeps photos indefinitely. Shorter periods permanently delete older posts.</small>
         </div>
-        <label>Posting window in seconds<input name="window" type="number" min="1" max="86400" required
-          value="{{.Window}}"></label>
-        <small>Changes to the prompt schedule apply from tomorrow.</small>
-        <label>Days to keep photos<input type="number" name="retention" min="0" required value="{{.Retention}}"></label>
-        <small>Zero keeps photos indefinitely. Shorter periods permanently delete older posts.</small>
-        {{end}}
-        <button name="action" value="settings">Save settings</button>
+        <div class="stack">
+          <label>Time zone<input name="timezone" required value="{{.Timezone}}"></label>
+          <div class="buttons">
+            <label>Start hour<input type="number" required name="start" min="0" max="23" value="{{.Start}}"></label>
+            <label>End hour<input type="number" required name="end" min="1" max="24" value="{{.End}}"></label>
+          </div>
+          <label>Posting window in seconds<input name="window" type="number" min="1" max="86400" required
+            value="{{.Window}}"></label>
+          <small>Changes to the prompt schedule apply from tomorrow.</small>
+          {{end}}
+          <button name="action" value="settings">Save settings</button>
+        </div>
       </form>
     </section>
   </div>
+  {{end}}
 </main>
 {{else}}
 <main class="login">
   <section>
-    <p class="label">Administration</p>
-    <h1>Sign in</h1>
+    <img width="184" src="/admin/logo-standard.svg" alt="Byos-Real" class="brand">
+    <h1>Sign in to administration</h1>
+    <p>{{.Host}}</p>
     <form method="post" class="stack">
       <label>Server key<input type="password" autocomplete="current-password" name="token" required></label>
       {{if .Error}}<div role="alert">{{.Error}}</div>{{end}}
