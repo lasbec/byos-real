@@ -69,6 +69,8 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         private set
     var replies by mutableStateOf(emptyList<Reply>())
         private set
+    var realMojis by mutableStateOf(emptyList<RealMoji>())
+        private set
     var comment by mutableStateOf("")
     var pendingReaction by mutableStateOf<ByteArray?>(null)
         private set
@@ -152,13 +154,19 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         refreshing = true
         applyUpdates(client.refresh())
         when (tab) {
-            Tab.Profile -> profile = client.profile(username)
+            Tab.Profile -> {
+                profile = client.profile(username)
+                refreshRealMojis()
+            }
             Tab.Friends -> {
                 friends = client.friends()
                 inviteAccess = client.invitations()
             }
             Tab.Memories -> if (!polling || memories.size <= 30) loadPage(null)
-            else -> selected?.let { replies = client.replies(it.id) }
+            else -> selected?.let {
+                replies = client.replies(it.id)
+                refreshRealMojis()
+            }
         }
         refreshFailed = false
     }
@@ -273,6 +281,16 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
     fun openPost(post: Post) = launch {
         replies = client.replies(post.id)
         selected = post
+        refreshRealMojis()
+    }
+
+    internal suspend fun refreshRealMojis() {
+        realMojis = client.realMojis()
+    }
+
+    internal suspend fun reactWithSlot(post: Post, slot: Int) {
+        client.setRealMoji(post.id, slot)
+        replies = client.replies(post.id)
     }
 
     fun back() {
@@ -332,6 +350,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         tab = Tab.Today
         memories = emptyList()
         profile = null
+        realMojis = emptyList()
         inviteAccess = null
         friends = emptyList()
         friendName = ""

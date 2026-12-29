@@ -130,6 +130,7 @@ internal fun Home(model: Community, today: Updates) {
                         post != null -> {
                             item { PostItem(model, post, false) }
                             item { ReplyForm(model) }
+                            item { RealMojiPicker(model) }
                             items(model.replies, key = { it.id }) { ReplyRow(model, it) }
                         }
                         model.tab == Tab.Today -> {
@@ -160,6 +161,8 @@ internal fun Home(model: Community, today: Updates) {
                             Text(model.username, style = MaterialTheme.typography.headlineSmall)
                             Text(model.server, Modifier.padding(vertical = 12.dp))
                             model.profile?.let { ProfileForm(model, it) }
+                            RealMojiPicker(model)
+                            Spacer(Modifier.height(16.dp))
                             Text("Daily prompt", fontWeight = FontWeight.SemiBold)
                             Text(date(today.current.start))
                             Text("To use another server, sign out first.", Modifier.padding(vertical = 12.dp))
@@ -247,7 +250,7 @@ private fun PhotoPair(model: Community, id: String?, capture: Capture?) {
 }
 
 @Composable
-private fun Photo(
+internal fun Photo(
     model: Community,
     id: Any?,
     label: String,
@@ -385,14 +388,21 @@ private fun ReplyRow(model: Community, reply: Reply) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(reply.author, fontWeight = FontWeight.SemiBold)
-            if (reply.text.isEmpty()) {
+            if (reply.realMoji != null) {
+                RealMojiImage(model, reply.realMoji, reply.id)
+            } else if (reply.text.isEmpty()) {
                 Photo(model, reply.id, "Photo reaction", Modifier.size(100.dp).clip(CircleShape), maxDimension = 384) {
                     model.client.reaction(reply.id)
                 }
             } else Text(reply.text)
         }
         if (reply.author == model.username) {
-            IconButton({ model.remove(reply) }, enabled = !model.busy) { Icon(Icons.Rounded.DeleteOutline, "Remove") }
+            val label = when {
+                reply.realMoji != null -> "Remove RealMoji"
+                reply.text.isEmpty() -> "Remove photo comment"
+                else -> "Remove comment"
+            }
+            IconButton({ model.remove(reply) }, enabled = !model.busy) { Icon(Icons.Rounded.DeleteOutline, label) }
         }
     }
 }
