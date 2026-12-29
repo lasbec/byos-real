@@ -1,7 +1,8 @@
 package byosreal
 
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -45,11 +46,11 @@ internal fun InvitationForm(model: Community, access: InviteAccess) {
     var days by remember(daysRange) { mutableStateOf(minOf(7, daysRange.last).toString()) }
     var uses by remember { mutableStateOf("1") }
     var grant by remember(extended) { mutableStateOf("none") }
-    Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(controlGap)) {
         Text("Invite people to ${model.server}")
         Text(if (extended) "Use zero for no limit." else "Up to ${access.maxDays} days and ${access.maxUses} registrations.")
-        OutlinedTextField(days, { days = it }, singleLine = true, label = { Text("Valid for (days)") })
-        OutlinedTextField(uses, { uses = it }, singleLine = true, label = { Text("Registrations") })
+        OutlinedTextField(days, { days = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Valid for (days)") })
+        OutlinedTextField(uses, { uses = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Registrations") })
         if (extended) {
             Text("Grant each new account")
             for ((value, label) in rights) {
@@ -71,7 +72,7 @@ internal fun InvitationRow(model: Community, link: InviteLink, enabled: Boolean)
     val limit = if (link.maxUses == 0) "Unlimited" else "${link.maxUses - link.uses} remaining"
     Text("${link.code.take(6)} · ${rights[link.grant]}")
     Text("$expiry · $limit", style = MaterialTheme.typography.bodySmall)
-    Row {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(controlGap)) {
         TextButton({
             model.launch { model.device.shareInvitation("${model.server.trimEnd('/')}/join#${link.code}") }
         }, enabled = enabled && !model.busy) { Text("Share link") }

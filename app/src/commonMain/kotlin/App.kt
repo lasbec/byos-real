@@ -25,11 +25,16 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
 internal val corners = RoundedCornerShape(20.dp)
+
+internal val screenEdge = 20.dp
+internal val sectionGap = 14.dp
+internal val controlGap = 8.dp
 
 @Composable
 fun ByosApp(
@@ -75,7 +80,7 @@ private fun AppContent(
                             onClick = { model.switchTo(tab) },
                             enabled = !model.busy,
                             icon = { Icon(icon, null) },
-                            label = { Text(tab.name) },
+                            label = { Text(tab.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             colors = NavigationBarItemDefaults.colors(
                                 indicatorColor = colors.primary.copy(alpha = .14f),
                                 selectedIconColor = colors.primary,
@@ -94,7 +99,7 @@ private fun AppContent(
             else Spacer(Modifier.height(4.dp))
             if (model.refreshFailed) {
                 Surface(color = colors.secondaryContainer) {
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(start = screenEdge), verticalAlignment = Alignment.CenterVertically) {
                         Text("Refresh failed. Content may be out of date.",
                             Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
                         TextButton(model::refresh, enabled = !model.busy) { Text("Retry") }
@@ -103,7 +108,7 @@ private fun AppContent(
             }
             model.message?.let {
                 Surface(color = colors.errorContainer) {
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(start = screenEdge), verticalAlignment = Alignment.CenterVertically) {
                         Text(it, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
                         IconButton({ model.message = null }) { Icon(Icons.Rounded.Close, "Dismiss") }
                     }
@@ -114,7 +119,7 @@ private fun AppContent(
                 val saved = model.saved
                 if (saved != null) {
                     LaunchedEffect(saved) { model.resume() }
-                    Column(Modifier.align(Alignment.Center).verticalScroll(rememberScrollState()).padding(24.dp)) {
+                    Column(Modifier.align(Alignment.Center).verticalScroll(rememberScrollState()).padding(screenEdge)) {
                         Text(saved.username, style = MaterialTheme.typography.headlineSmall)
                         Text(saved.address)
                         if (!model.busy) {
@@ -192,8 +197,8 @@ private fun SignIn(model: Community, initialAddress: String) {
     var profile by remember(address, policy) { mutableStateOf(Profile("", "")) }
     var info by remember { mutableStateOf("") }
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(screenEdge),
+        verticalArrangement = Arrangement.spacedBy(sectionGap),
     ) {
         Box(Modifier.align(Alignment.CenterHorizontally)) { Logo() }
         Text(if (policy == null) "Sign in" else "Create account", style = MaterialTheme.typography.headlineLarge)

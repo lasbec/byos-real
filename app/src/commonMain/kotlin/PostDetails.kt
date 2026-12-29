@@ -1,10 +1,11 @@
 package byosreal
 
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 
 internal fun String.characters() = count { !it.isLowSurrogate() }
@@ -23,22 +24,30 @@ internal fun PostDetails(model: Community, post: Post) {
             TextButton({ model.removeExcuse(post) }, enabled = !model.busy) { Text("Remove excuse") }
         }
     }
-    if (post.title.isNotBlank()) Text(post.title, style = MaterialTheme.typography.titleLarge)
-    if (post.author == model.username) {
-        var input by remember(post) { mutableStateOf<String?>(null) }
-        IconButton({ input = post.title }, enabled = !model.busy) {
-            Icon(Icons.Rounded.Edit, "Edit title")
+    val owner = post.author == model.username
+    if (owner || post.title.isNotBlank()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(post.title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            if (owner) EditTitle(model, post)
         }
-        input?.let { title ->
-            AlertDialog(
-                onDismissRequest = { input = null },
-                title = { Text("Edit title") },
-                text = { TitleField(title) { input = it } },
-                confirmButton = {
-                    TextButton({ model.editTitle(post, title); input = null }) { Text("Save") }
-                },
-                dismissButton = { TextButton({ input = null }) { Text("Cancel") } },
-            )
-        }
+    }
+}
+
+@Composable
+private fun EditTitle(model: Community, post: Post) {
+    var input by remember(post) { mutableStateOf<String?>(null) }
+    IconButton({ input = post.title }, enabled = !model.busy) {
+        Icon(Icons.Rounded.Edit, "Edit title")
+    }
+    input?.let { title ->
+        AlertDialog(
+            onDismissRequest = { input = null },
+            title = { Text("Edit title") },
+            text = { TitleField(title) { input = it } },
+            confirmButton = {
+                TextButton({ model.editTitle(post, title); input = null }) { Text("Save") }
+            },
+            dismissButton = { TextButton({ input = null }) { Text("Cancel") } },
+        )
     }
 }

@@ -20,12 +20,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.Observer
 import byosreal.CaptureSequence
+import byosreal.screenEdge
+import byosreal.controlGap
 import byosreal.Camera
 import byosreal.Capture
 import java.io.ByteArrayOutputStream
@@ -132,8 +134,12 @@ internal fun CameraScreen(activity: ComponentActivity, first: Camera?, foregroun
             front -> "Front first, then rear after five seconds"
             else -> "Rear first, then front after five seconds"
         }
-        Text(label, color = Color.White, modifier = Modifier.padding(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(label, color = Color.White, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = screenEdge, vertical = controlGap))
+        FlowRow(
+            Modifier.fillMaxWidth().padding(horizontal = screenEdge).padding(bottom = controlGap),
+            horizontalArrangement = Arrangement.spacedBy(controlGap, Alignment.CenterHorizontally),
+        ) {
             Button(onClick = { done(null) }) { Text("Cancel") }
             if (sequence.failed) {
                 Button(onClick = sequence::retry) { Text("Retry") }

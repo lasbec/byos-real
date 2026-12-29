@@ -2,11 +2,14 @@ package byosreal
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -77,7 +80,10 @@ class ScreenIntegrationTest {
         try {
             ui.setContent {
                 Box(Modifier.size(320.dp, 540.dp)) {
-                    ByosApp(client, camera, "https://home.test/join#code", foreground = false, darkTheme = true, brand = previewBrand())
+                    CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.5f)) {
+                        ByosApp(client, camera, "https://home.test/join#code", foreground = false,
+                            darkTheme = true, brand = previewBrand())
+                    }
                 }
             }
             ui.onNodeWithText("Review invitation").performScrollTo().performClick()
@@ -91,6 +97,11 @@ class ScreenIntegrationTest {
             ui.onNodeWithText("Register").assertIsNotEnabled()
             password.performTextReplacement("sixteen letters!")
             ui.onNodeWithText("Register").assertIsNotEnabled()
+            for (field in listOf("Username", "Password", "Display name (optional)", "About me (optional)")) {
+                ui.onNode(hasSetTextAction() and hasText(field)).performScrollTo()
+                    .assertLeftPositionInRootIsEqualTo(screenEdge)
+                    .assertWidthIsEqualTo(320.dp - screenEdge * 2)
+            }
             ui.onNodeWithText("No").performScrollTo().performClick()
             ui.onNodeWithText("Register").performScrollTo().assertIsDisplayed().assertIsEnabled()
         } finally {
@@ -123,7 +134,8 @@ class ScreenIntegrationTest {
             ui.onNode(hasSetTextAction() and hasText("Password")).performTextInput(password)
             ui.onNode(hasClickAction() and hasText("Sign in")).performClick()
             waitFor("Take photos")
-            ui.onNodeWithText("Take photos").performClick()
+            ui.onNodeWithText("Take photos").assertLeftPositionInRootIsEqualTo(screenEdge)
+                .assertWidthIsEqualTo(414.dp - screenEdge * 2).performClick()
             waitFor("Post now")
             ui.runOnIdle { camera.failNextDecode = true }
             ui.onNodeWithText("Post now").performClick()

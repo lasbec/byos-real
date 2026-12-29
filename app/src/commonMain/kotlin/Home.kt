@@ -74,7 +74,7 @@ private fun PostingWindow(prompt: Prompt) {
     ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Timer, null, Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(controlGap))
             Text(postingWindow(prompt, now), fontWeight = FontWeight.SemiBold)
         }
     }
@@ -92,7 +92,7 @@ internal fun Home(model: Community, today: Updates) {
     }
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().padding(12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = screenEdge - 8.dp, vertical = controlGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (post != null || draft != null) {
@@ -114,8 +114,8 @@ internal fun Home(model: Community, today: Updates) {
             key(title) {
                 LazyColumn(
                     Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(start = screenEdge, end = screenEdge, bottom = 32.dp),
+                    verticalArrangement = Arrangement.spacedBy(sectionGap),
                 ) {
                     when {
                         draft != null -> item {
@@ -187,9 +187,9 @@ private fun LockedFeed(model: Community, prompt: Prompt) {
     model.today?.let { ExcusePicker(model, it) }
     Text("Post both photos to see today's feed. The server marks late uploads when it receives them.")
     Spacer(Modifier.height(22.dp))
-    Button(model::capture, Modifier.fillMaxWidth().height(54.dp), enabled = !model.busy) {
+    Button(model::capture, Modifier.fillMaxWidth().heightIn(min = 54.dp), enabled = !model.busy) {
         Icon(Icons.Rounded.PhotoCamera, null)
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(controlGap))
         Text("Take photos")
     }
 }
@@ -197,7 +197,7 @@ private fun LockedFeed(model: Community, prompt: Prompt) {
 @Composable
 private fun PostItem(model: Community, post: Post, conversation: Boolean) {
     var confirm by remember(post.id) { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(post.author, Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
         if (post.late) Text(lateLabel(post.capturedAt), color = MaterialTheme.colorScheme.primary)
         if (post.author == model.username) {
@@ -210,7 +210,7 @@ private fun PostItem(model: Community, post: Post, conversation: Boolean) {
     if (conversation) {
         TextButton({ model.openPost(post) }, enabled = !model.busy) {
             Icon(Icons.Rounded.ChatBubbleOutline, null)
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(controlGap))
             Text("Comments and reactions")
         }
     }
@@ -336,7 +336,7 @@ private fun FriendRow(model: Community, link: Relationship) {
                 else -> "Friends"
             }, style = MaterialTheme.typography.bodySmall)
         }
-        Row(Modifier.align(Alignment.End)) {
+        FlowRow(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.End) {
             if (link.state == "incoming") {
                 TextButton({ model.friend(link.username, true) }, enabled = !model.busy) { Text("Accept") }
             }
@@ -375,7 +375,7 @@ private fun ReplyForm(model: Community) {
             },
             confirmButton = { Button(model::sendReaction, enabled = !model.busy) { Text("Send") } },
             dismissButton = {
-                Row {
+                FlowRow(horizontalArrangement = Arrangement.End) {
                     TextButton(model::discardReaction, enabled = !model.busy) { Text("Discard") }
                     TextButton(model::captureReaction, enabled = !model.busy) { Text("Retake") }
                 }
@@ -429,7 +429,7 @@ internal fun ProfileFields(profile: Profile, update: (Profile) -> Unit) {
     Text("Share your city or locality on daily posts?")
     Text("Only the name is shared. Turning this off affects future posts. Earlier names stay visible.",
         style = MaterialTheme.typography.bodySmall)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(controlGap)) {
         for (share in listOf(true, false)) {
             FilterChip(selected = profile.shareLocality == share,
                 onClick = { update(profile.copy(shareLocality = share)) },
@@ -437,7 +437,7 @@ internal fun ProfileFields(profile: Profile, update: (Profile) -> Unit) {
         }
     }
     Text("Take the first photo with")
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(controlGap)) {
         for (camera in listOf("front", "rear")) {
             FilterChip(selected = profile.firstCamera == camera,
                 onClick = { update(profile.copy(firstCamera = camera)) },
