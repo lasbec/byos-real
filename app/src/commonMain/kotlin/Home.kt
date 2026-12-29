@@ -109,6 +109,7 @@ internal fun Home(model: Community, today: Updates) {
             }
             IconButton(model::refresh, enabled = !model.busy) { Icon(Icons.Rounded.Refresh, "Refresh") }
         }
+        model.downloaded?.let { DownloadProgress(it, model::cancelDownload) }
         PullToRefreshBox(isRefreshing = model.refreshing, onRefresh = model::refresh) {
             key(title) {
                 LazyColumn(
@@ -142,7 +143,7 @@ internal fun Home(model: Community, today: Updates) {
                                 item { Text("Your previous posts will appear here.") }
                             }
                             items(model.memories, key = { it.post.id }) {
-                                Text(date(it.start), fontWeight = FontWeight.SemiBold)
+                                MemoryHeading(model, it)
                                 PostItem(model, it.post, false)
                             }
                             if (model.more) item {

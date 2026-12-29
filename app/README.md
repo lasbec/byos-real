@@ -21,6 +21,9 @@ a local username and password. Sign-in fetches the first schedule and feed. Call
 including after publishing or deleting. Supply JPEG bytes from both cameras and the displayed prompt start to
 `publish`. Sign out before connecting to another server. The caller owns and closes the engine.
 
+In Memories, use the download icon beside a prompt date. Save either JPEG or a ZIP of that post, month or year.
+Dates follow the server's prompt calendar. Choose a destination and keep the app open during the transfer.
+
 ## Android
 
 Open `android/` as a Gradle project. The Android build includes the same Kotlin sources from

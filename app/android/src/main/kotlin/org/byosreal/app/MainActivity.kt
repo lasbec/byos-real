@@ -8,6 +8,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -28,6 +29,8 @@ import byosreal.Camera
 import byosreal.Capture
 import byosreal.Device
 import byosreal.Invitation
+import byosreal.MemoryDownload
+import byosreal.MemoryTransfer
 import byosreal.Prompt
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
@@ -58,6 +61,12 @@ class MainActivity : ComponentActivity(), Device {
     }
     private val requestNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         if (!allowed) explainPermission(R.string.notifications_disabled)
+    }
+    private var document: CancellableContinuation<Uri?>? = null
+    private val createDocument = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data?.takeIf { result.resultCode == RESULT_OK && it.scheme == "content" }
+        document?.resume(uri)
+        document = null
     }
     private val scanCode = registerForActivityResult(ScanContract()) {
         scanner?.resume(it.contents)
@@ -126,6 +135,7 @@ class MainActivity : ComponentActivity(), Device {
 
     override fun onDestroy() {
         camera?.cancel()
+        document?.cancel()
         scanner?.cancel()
         permission?.cancel()
         client.close()
@@ -136,6 +146,27 @@ class MainActivity : ComponentActivity(), Device {
     override fun shareInvitation(link: String) {
         val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
         startActivity(Intent.createChooser(share, "Share invitation"))
+    }
+
+    override suspend fun save(file: MemoryDownload, transfer: MemoryTransfer): Boolean {
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(file.type).putExtra(Intent.EXTRA_TITLE, file.name)
+        val uri = suspendCancellableCoroutine<Uri?> { result ->
+            document = result
+            createDocument.launch(intent)
+        } ?: return false
+        withContext(Dispatchers.IO) {
+            var completed = false
+            try {
+                checkNotNull(contentResolver.openOutputStream(uri, "wt")).use { stream ->
+                    transfer { bytes, count -> stream.write(bytes, 0, count) }
+                }
+                completed = true
+            } finally {
+                if (!completed) runCatching { DocumentsContract.deleteDocument(contentResolver, uri) }
+            }
+        }
+        return true
     }
 
     override val supportsScan = true

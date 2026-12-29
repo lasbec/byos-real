@@ -6,6 +6,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
 data class Capture(val front: ByteArray, val rear: ByteArray, val capturedAt: Long? = null) {
@@ -20,6 +24,7 @@ interface Device {
     fun shareInvitation(link: String) = Unit
     val supportsScan: Boolean get() = false
     suspend fun scan(): String? = null
+    suspend fun save(file: MemoryDownload, transfer: MemoryTransfer): Boolean = false
     suspend fun capture(first: Camera): Capture?
     suspend fun reaction(): ByteArray?
     suspend fun decode(jpeg: ByteArray, maxDimension: Int): ImageBitmap
@@ -54,6 +59,9 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         }
     var memories by mutableStateOf(emptyList<Memory>())
         private set
+    var downloaded by mutableStateOf<Long?>(null)
+        private set
+    private var downloadJob: Job? = null
     var more by mutableStateOf(false)
         private set
     var tab by mutableStateOf(Tab.Today)
@@ -218,6 +226,34 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         val page = client.memories(before)
         more = page.size == 30
         memories = if (before == null) page else memories + page
+    }
+
+    fun download(memory: Memory, selection: MemorySelection) = launch {
+        try {
+            val file = MemoryDownload(memory, selection)
+            downloadJob = currentCoroutineContext().job
+            val saved = device.save(file) { write ->
+                downloaded = 0L
+                var bytes = 0L
+                client.download(file) { buffer, count ->
+                    write(buffer, count)
+                    bytes += count
+                    downloaded = bytes
+                }
+            }
+            if (saved) message = "Download complete."
+        } catch (error: Exception) {
+            currentCoroutineContext().ensureActive()
+            if (error is ApiError && error.status == 401) throw error
+            message = "Download failed. Check your connection and free space, then try again."
+        } finally {
+            downloadJob = null
+            downloaded = null
+        }
+    }
+
+    fun cancelDownload() {
+        downloadJob?.cancel()
     }
 
     fun loadMore() = launch {

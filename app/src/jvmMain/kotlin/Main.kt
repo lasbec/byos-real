@@ -16,6 +16,8 @@ import java.awt.FileDialog
 import java.awt.Frame
 import java.awt.EventQueue
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.Dispatchers
@@ -28,11 +30,12 @@ private class PreviewDevice(private val frame: Frame) : Device {
         javax.swing.JOptionPane.showMessageDialog(frame, "Invitation link copied.")
     }
 
-    private suspend fun choose(title: String): ByteArray? {
-        val file = suspendCancellableCoroutine<File?> { result ->
+    private suspend fun chooseFile(title: String, name: String? = null): File? =
+        suspendCancellableCoroutine { result ->
             EventQueue.invokeLater {
                 if (!result.isActive) return@invokeLater
-                val dialog = FileDialog(frame, title, FileDialog.LOAD)
+                val dialog = FileDialog(frame, title, if (name == null) FileDialog.LOAD else FileDialog.SAVE)
+                if (name != null) dialog.file = name
                 result.invokeOnCancellation { EventQueue.invokeLater { dialog.dispose() } }
                 try {
                     dialog.isVisible = true
@@ -42,7 +45,25 @@ private class PreviewDevice(private val frame: Frame) : Device {
                 }
             }
         }
-        return file?.let {
+
+    override suspend fun save(file: MemoryDownload, transfer: MemoryTransfer): Boolean {
+        val destination = chooseFile("Save Memories", file.name)?.absoluteFile ?: return false
+        withContext(Dispatchers.IO) {
+            val partial = Files.createTempFile(destination.parentFile.toPath(), ".memories-", ".part")
+            try {
+                Files.newOutputStream(partial).use { stream ->
+                    transfer { bytes, count -> stream.write(bytes, 0, count) }
+                }
+                Files.move(partial, destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            } finally {
+                Files.deleteIfExists(partial)
+            }
+        }
+        return true
+    }
+
+    private suspend fun choose(title: String): ByteArray? {
+        return chooseFile(title)?.let {
             withContext(Dispatchers.IO) {
                 require(it.length() in 1..5_242_880)
                 it.readBytes()
