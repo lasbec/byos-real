@@ -69,6 +69,7 @@ CREATE TABLE IF NOT EXISTS posts (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     author text NOT NULL REFERENCES members,
     prompt bigint NOT NULL REFERENCES prompts(start_at),
+    title text NOT NULL DEFAULT '' CHECK (length(title)<=64),
     excuse text NOT NULL DEFAULT '' CHECK (length(excuse)<=36),
     late boolean NOT NULL,
     UNIQUE (prompt, author)
@@ -136,3 +137,13 @@ CREATE TABLE IF NOT EXISTS excuses (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     body text UNIQUE NOT NULL CHECK (length(body) BETWEEN 1 AND 36)
 );
+
+CREATE TABLE IF NOT EXISTS selfies (
+    member text REFERENCES members ON DELETE CASCADE,
+    slot integer CHECK (slot BETWEEN 1 AND 5),
+    id uuid NOT NULL UNIQUE,
+    PRIMARY KEY (member, slot)
+);
+
+CREATE OR REPLACE TRIGGER remove_selfie AFTER DELETE OR UPDATE OF id ON selfies
+    FOR EACH ROW EXECUTE FUNCTION queue_media_removal();
