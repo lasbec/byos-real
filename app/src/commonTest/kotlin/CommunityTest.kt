@@ -57,6 +57,12 @@ class CommunityTest {
             community.capture()
             coroutineContext.job.children.toList().joinAll()
             val original = assertNotNull(community.draft)
+            community.back()
+            assertNull(community.draft)
+            community.capture()
+            community.back()
+            coroutineContext.job.children.toList().joinAll()
+            assertSame(original, community.draft)
             next = null
             community.capture()
             coroutineContext.job.children.toList().joinAll()

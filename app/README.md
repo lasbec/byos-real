@@ -31,6 +31,9 @@ Gradle 8.14.3. Point `ANDROID_HOME` at the SDK. From `app/` run these commands.
   If another account is active, sign out to review the incoming invitation.
   Confirm the origin before creating an account. Allow camera access for capture and notifications for reminders.
 
+If you decline camera or notification access, the app offers a shortcut to system settings.
+You can still paste an invitation without camera access. Android Back closes a photo preview or conversation.
+
 CameraX captures the rear photo followed by the front photo. Review both before posting.
 The client stores one encrypted session with Android Keystore and refreshes the schedule on foreground updates.
 Reminders use local inexact alarms. Device power management can delay them. Opening the app replenishes

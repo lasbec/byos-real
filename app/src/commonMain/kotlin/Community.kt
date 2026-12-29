@@ -188,6 +188,12 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         selected = post
     }
 
+    fun back() {
+        if (busy) return
+        closePost()
+        discard()
+    }
+
     fun closePost() {
         selected = null
         replies = emptyList()

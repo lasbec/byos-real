@@ -87,7 +87,7 @@ internal fun Home(model: Community, today: Updates) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (post != null || draft != null) {
-                IconButton({ model.closePost(); model.discard() }, enabled = !model.busy) {
+                IconButton(model::back, enabled = !model.busy) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
                 }
             } else {

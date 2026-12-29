@@ -37,6 +37,7 @@ fun ByosApp(
     device: Device,
     initialAddress: String = "",
     foreground: Boolean = true,
+    backHandler: @Composable (() -> Unit) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val model = remember(client, device) { Community(client, device, scope) }
@@ -121,6 +122,9 @@ fun ByosApp(
                                     model.refresh()
                                 }
                             }
+                        }
+                        if (model.selected != null || model.draft != null) {
+                            backHandler(model::back)
                         }
                         Home(model, today)
                     }

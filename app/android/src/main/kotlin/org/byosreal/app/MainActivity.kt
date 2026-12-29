@@ -1,13 +1,17 @@
 package org.byosreal.app
 
 import android.Manifest
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
@@ -44,7 +48,9 @@ class MainActivity : ComponentActivity(), Device {
         permission?.resume(allowed)
         permission = null
     }
-    private val requestNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private val requestNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        if (!allowed) explainPermission(R.string.notifications_disabled)
+    }
     private val scanCode = registerForActivityResult(ScanContract()) {
         scanner?.resume(it.contents)
         scanner = null
@@ -57,7 +63,9 @@ class MainActivity : ComponentActivity(), Device {
         if (sessions.load() == null) reminders.replace(emptyList())
         receiveInvitation(intent)
         setContent {
-            ByosApp(client, this, address, foreground && camera == null)
+            ByosApp(client, this, address, foreground && camera == null) { back ->
+                BackHandler(enabled = camera == null, onBack = back)
+            }
             camera?.let { continuation ->
                 CameraScreen(this, onlyFront) { result ->
                     if (camera === continuation) {
@@ -114,18 +122,37 @@ class MainActivity : ComponentActivity(), Device {
 
     override val supportsScan = true
 
-    override suspend fun scan(): String? = suspendCancellableCoroutine { result ->
-        scanner = result
-        scanCode.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setBeepEnabled(false))
+    override suspend fun scan(): String? {
+        if (!cameraAllowed()) return null
+        return suspendCancellableCoroutine { result ->
+            scanner = result
+            scanCode.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setBeepEnabled(false))
+        }
+    }
+
+    private fun explainPermission(message: Int) {
+        if (isFinishing || isDestroyed) return
+        AlertDialog.Builder(this)
+            .setMessage(message)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.open_settings) { _, _ ->
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            }
+            .show()
+    }
+
+    private suspend fun cameraAllowed(): Boolean {
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) return true
+        val allowed = suspendCancellableCoroutine<Boolean> { result ->
+            permission = result
+            requestCamera.launch(Manifest.permission.CAMERA)
+        }
+        if (!allowed) explainPermission(R.string.camera_disabled)
+        return allowed
     }
 
     private suspend fun takePhotos(single: Boolean): Capture? {
-        val allowed = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED ||
-            suspendCancellableCoroutine<Boolean> { result ->
-                permission = result
-                requestCamera.launch(Manifest.permission.CAMERA)
-            }
-        if (!allowed) return null
+        if (!cameraAllowed()) return null
         onlyFront = single
         return suspendCancellableCoroutine { camera = it }
     }
