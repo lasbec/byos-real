@@ -21,7 +21,7 @@
   <p class="label">Server overview</p>
   <h1>Community</h1>
   <div class="metrics">
-    <article>Members<strong>{{len .Members}}</strong></article>
+    <article>Members<strong>{{.MemberCount}}</strong></article>
     <article>Saved posts<strong>{{.Count}}</strong></article>
     <article>Photo storage<strong>{{.Storage}}</strong><small>{{.FreeSpace}}</small></article>
   </div>
@@ -32,7 +32,12 @@
     <div>
       <section id="members">
         <h2>Members</h2>
-        {{range .Members}}
+        <form class="buttons search" method="get" action="/admin#members">
+          <label>Filter by username<input name="q" type="search" maxlength="40" value="{{.Search}}"></label>
+          <button>Search</button>
+          {{if .Search}}<a href="/admin#members">Clear</a>{{end}}
+        </form>
+        {{range .Members.Items}}
         <div class="row">
           <div class="name">{{.Name}}<small>{{if .Suspended}}Suspended · {{end}}{{.Count}} posts</small></div>
           <form method="post" hx-boost="true" hx-swap="outerHTML" hx-target="#members" hx-select="#members">
@@ -42,7 +47,8 @@
               hx-confirm="Suspend {{.Name}} and revoke all sessions?">Suspend</button>{{end}}
           </form>
         </div>
-        {{else}}<p>No members yet. Create the first account below.</p>{{end}}
+        {{else}}<p>{{if .Search}}No matching members.{{else}}No members yet. Create the first account below.{{end}}</p>{{end}}
+        {{template "pages" .Members}}
         <details>
           <summary>Create account or reset password</summary>
           <form method="post" class="stack">
@@ -86,8 +92,8 @@
       </section>
       <section id="posts">
         <h2>Recent photos</h2>
-        <p>Review the latest 50 posts. Deleting a post removes both photos permanently.</p>
-        {{range .Posts}}
+        <p>Deleting a post removes both photos permanently.</p>
+        {{range .Posts.Items}}
         <div class="row">
           <div class="name">{{.Author}}<small>{{if .Late}}Late · {{end}}
             <a href="/admin/photos/{{.ID}}/front" target="_blank" rel="noopener">Front photo</a> ·
@@ -98,7 +104,8 @@
             <button class="quiet danger" name="action" value="delete">Delete</button>
           </form>
         </div>
-        {{else}}<p>New posts will appear here.</p>{{end}}
+        {{else}}<p>No posts found.</p>{{end}}
+        {{template "pages" .Posts}}
       </section>
     </div>
     <section id="settings">
@@ -150,3 +157,11 @@
 {{end}}
 </body>
 </html>
+{{define "pages"}}
+{{if or .Previous .Next}}
+<div class="buttons pages">
+  {{if .Previous}}<a href="{{.Previous}}">← Previous</a>{{end}}
+  {{if .Next}}<a href="{{.Next}}">Next →</a>{{end}}
+</div>
+{{end}}
+{{end}}

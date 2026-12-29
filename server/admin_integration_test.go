@@ -1,0 +1,82 @@
+//go:build integration
+
+package main
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+)
+
+func adminBrowser(t *testing.T, s *server) func(string, url.Values, int) string {
+	t.Helper()
+	secret := strings.Repeat("x", 40)
+	t.Setenv("ADMIN_TOKEN", secret)
+	routes := s.routes()
+	var cookie *http.Cookie
+	visit := func(path string, form url.Values, want int) string {
+		t.Helper()
+		method := "GET"
+		if form != nil {
+			method = "POST"
+		}
+		req := httptest.NewRequest(method, "https://home.test"+path, strings.NewReader(form.Encode()))
+		req.Header.Set("Origin", "https://home.test")
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if cookie != nil {
+			req.AddCookie(cookie)
+		}
+		res := httptest.NewRecorder()
+		routes.ServeHTTP(res, req)
+		if res.Code != want {
+			t.Fatalf("%s %s: got %d, want %d", method, path, res.Code, want)
+		}
+		if cookies := res.Result().Cookies(); len(cookies) > 0 {
+			cookie = cookies[0]
+		}
+		if res.Code == 303 {
+			return res.Header().Get("Location")
+		}
+		return res.Body.String()
+	}
+	visit("/admin", url.Values{"action": {"login"}, "token": {secret}}, 303)
+	return visit
+}
+
+func TestAdminPages(t *testing.T) {
+	db := testDatabase(t)
+	ctx := t.Context()
+	s := &server{db: db, media: t.TempDir(), now: time.Now}
+	if err := s.initializeSettings(ctx); err != nil {
+		t.Fatal(err)
+	}
+	_, err := db.Exec(ctx, `
+ INSERT INTO members(name,password_hash) SELECT 'member_'||n,'unused' FROM generate_series(100,125)n;
+ INSERT INTO members(name,password_hash) VALUES ('another','unused');
+ INSERT INTO prompts VALUES ('1970-01-01',10,130);
+ INSERT INTO posts(author,prompt,late) SELECT name,10,false FROM members;`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	visit := adminBrowser(t, s)
+	first := visit("/admin?q=Member_", nil, 200)
+	for _, want := range []string{"Members<strong>27</strong>", "member_124", "members=2", "posts=2"} {
+		if !strings.Contains(first, want) {
+			t.Fatalf("missing %q", want)
+		}
+	}
+	if strings.Contains(first, "member_125") || strings.Contains(first, "another") {
+		t.Fatal("unfiltered results")
+	}
+	second := visit("/admin?members=2&posts=2&q=member_", nil, 200)
+	if !strings.Contains(second, "member_125") || strings.Contains(second, "member_100") {
+		t.Fatal("wrong second page")
+	}
+	target := visit("/admin?members=2&q=member_&other=discard", url.Values{"action": {"suspend"}, "name": {"member_125"}}, 303)
+	if target != "/admin?members=2&q=member_" {
+		t.Fatalf("lost filters %q", target)
+	}
+}

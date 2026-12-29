@@ -135,7 +135,13 @@ func (s *server) mountAdmin(mux *http.ServeMux) {
 					return err
 				}
 			}
-			http.Redirect(w, r, "/admin", http.StatusSeeOther)
+			target := "/admin"
+			if action != "login" && action != "logout" {
+				if query := adminFilters(r.URL.Query()).Encode(); query != "" {
+					target += "?" + query
+				}
+			}
+			http.Redirect(w, r, target, http.StatusSeeOther)
 			return nil
 		default:
 			return status(405)
@@ -160,8 +166,10 @@ type adminPage struct {
 	Invitations []string
 	Pending     []string
 	Error       string
-	Members     []adminMember
-	Posts       []Post
+	Members     adminList[adminMember]
+	MemberCount int
+	Search      string
+	Posts       adminList[Post]
 	Count       int
 	Storage     string
 	FreeSpace   string
@@ -174,15 +182,15 @@ func (s *server) renderAdmin(w http.ResponseWriter, r *http.Request) error {
 	page := adminPage{SignedIn: true, Host: r.Host}
 	cfg := &page.Settings
 	err := s.db.QueryRow(ctx, `SELECT registration,friends_only,timezone,start_hour,end_hour,window_seconds,retention_days,
- (SELECT count(*) FROM posts) FROM settings`).Scan(&cfg.Registration, &cfg.FriendsOnly, &cfg.Timezone, &cfg.Start, &cfg.End, &cfg.Window, &cfg.Retention, &page.Count)
+ (SELECT count(*) FROM posts), (SELECT count(*) FROM members WHERE NOT pending) FROM settings`).Scan(&cfg.Registration, &cfg.FriendsOnly, &cfg.Timezone, &cfg.Start, &cfg.End, &cfg.Window, &cfg.Retention, &page.Count, &page.MemberCount)
 	if err != nil {
 		return err
 	}
-	members, err := s.db.Query(ctx, `SELECT name,suspended,count(p.id) FROM members LEFT JOIN posts p ON p.author=name WHERE NOT pending GROUP BY name ORDER BY name`)
-	if err != nil {
-		return err
-	}
-	page.Members, err = pgx.CollectRows(members, pgx.RowToStructByPos[adminMember])
+	filters := adminFilters(r.URL.Query())
+	page.Search = filters.Get("q")
+	page.Members, err = adminRows[adminMember](ctx, s.db, filters, "members", `
+ SELECT name,suspended,count(p.id) FROM members LEFT JOIN posts p ON p.author=name
+ WHERE NOT pending AND strpos(lower(name), lower($1))>0 GROUP BY name ORDER BY name LIMIT $2 OFFSET $3`)
 	if err != nil {
 		return err
 	}
@@ -202,11 +210,9 @@ func (s *server) renderAdmin(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	posts, err := s.db.Query(ctx, `SELECT id::text,author,late FROM posts ORDER BY prompt DESC,author LIMIT 50`)
-	if err != nil {
-		return err
-	}
-	page.Posts, err = pgx.CollectRows(posts, pgx.RowToStructByPos[Post])
+	page.Posts, err = adminRows[Post](ctx, s.db, filters, "posts", `
+ SELECT id::text,author,late FROM posts WHERE strpos(lower(author), lower($1))>0
+ ORDER BY prompt DESC,author LIMIT $2 OFFSET $3`)
 	if err != nil {
 		return err
 	}

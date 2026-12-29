@@ -57,3 +57,6 @@ button:hover { filter: brightness(.92) }
 }
 article[role=alert] { margin-bottom: 1.4rem; background: #fff1ed; border-color: #efb6a8 }
 .metrics article { min-width: 0; overflow-wrap: anywhere }
+.search { align-items: end; margin-bottom: 1rem }
+.search a, .pages a { color: var(--blue); font-weight: 600; padding-block: .6rem }
+.pages { justify-content: space-between }
