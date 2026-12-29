@@ -26,6 +26,12 @@ class ScreenIntegrationTest {
 
     private val camera = object : Device {
         var failNextDecode = false
+        override suspend fun locality() = "München"
+        override suspend fun save(file: MemoryDownload, transfer: MemoryTransfer): Boolean {
+            val archive = ByteArrayOutputStream()
+            transfer { buffer, count -> archive.write(buffer, 0, count) }
+            return archive.size() > 0
+        }
         override suspend fun capture(first: Camera) = Capture(reaction(), reaction())
         override suspend fun reaction() = ByteArrayOutputStream().apply {
             ImageIO.write(BufferedImage(5, 6, BufferedImage.TYPE_INT_RGB), "jpeg", this)
@@ -134,12 +140,20 @@ class ScreenIntegrationTest {
             ui.onNode(hasSetTextAction() and hasText("Password")).performTextInput(password)
             ui.onNode(hasClickAction() and hasText("Sign in")).performClick()
             waitFor("Take photos")
+            ui.onNodeWithText("Profile").performClick()
+            waitFor("Save profile")
+            ui.onNodeWithText("Yes").performScrollTo().performClick()
+            ui.onNodeWithText("Save profile").performScrollTo().performClick()
+            waitFor("Profile saved.")
+            ui.onNodeWithText("Today").performClick()
+            waitFor("Take photos")
             ui.onNodeWithText("Take photos").assertLeftPositionInRootIsEqualTo(screenEdge)
                 .assertWidthIsEqualTo(414.dp - screenEdge * 2).performClick()
             waitFor("Post now")
             ui.runOnIdle { camera.failNextDecode = true }
             ui.onNodeWithText("Post now").performClick()
             waitFor("Comments and reactions")
+            ui.onNodeWithText("München").assertIsDisplayed()
             ui.onNodeWithContentDescription("Edit title").performClick()
             ui.onNodeWithText("Edit title").assertIsDisplayed()
             ui.onNodeWithText("Cancel").performClick()
@@ -171,7 +185,23 @@ class ScreenIntegrationTest {
             val photo = hasContentDescription("Photo reaction")
             ui.waitUntil(7_000) { ui.onAllNodes(photo).fetchSemanticsNodes().isNotEmpty() }
             ui.onNode(photo).assertIsDisplayed()
+            val slot = hasContentDescription("RealMoji 1 ", substring = true)
+            list.performScrollToNode(slot)
+            ui.onNode(slot).performClick()
+            ui.onNodeWithText("Take selfie").performClick()
+            waitFor("Save and react")
+            ui.onNodeWithText("Save and react").performClick()
+            ui.waitUntil(7_000) { ui.onAllNodesWithText("Save and react").fetchSemanticsNodes().isEmpty() }
+            list.performScrollToNode(hasContentDescription("Remove RealMoji"))
+            ui.onNodeWithContentDescription("Remove RealMoji").assertIsDisplayed()
             ui.onNodeWithContentDescription("Back").performClick()
+            ui.onNodeWithText("Memories").performClick()
+            waitFor("München")
+            ui.onNode(hasContentDescription("Download memory from ", substring = true)).performClick()
+            ui.onNodeWithText("This post · ZIP").assertIsDisplayed().performClick()
+            waitFor("Download complete.")
+            ui.onNodeWithText("Today").performClick()
+            waitFor("Comments and reactions")
             ui.onNodeWithContentDescription("Delete post").performClick()
             ui.onNodeWithText("Delete").performClick()
             waitFor("Take photos")
