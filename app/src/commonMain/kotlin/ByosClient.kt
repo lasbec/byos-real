@@ -20,6 +20,7 @@ import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import io.ktor.http.contentType
 import io.ktor.http.encodedPath
+import io.ktor.http.encodeURLParameter
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -79,6 +80,9 @@ private data class Session(val token: String)
 
 @Serializable
 data class Profile(val displayName: String, val bio: String, val firstCamera: String = "front")
+
+@Serializable
+data class Person(val username: String, val displayName: String)
 
 @Serializable
 data class Relationship(val username: String, val state: String)
@@ -211,6 +215,10 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
 
     suspend fun friends(): List<Relationship> = lock.withLock {
         json.decodeFromString<List<Relationship>>(send("friends").bodyAsText())
+    }
+
+    suspend fun search(query: String): List<Person> = lock.withLock {
+        json.decodeFromString<List<Person>>(send("people?q=${query.trim().encodeURLParameter()}").bodyAsText())
     }
 
     suspend fun setFriend(username: String, approve: Boolean) = lock.withLock {

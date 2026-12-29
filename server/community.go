@@ -150,3 +150,27 @@ func (p *Profile) valid() bool {
 		utf8.RuneCountInString(p.DisplayName) <= 60 && utf8.RuneCountInString(p.Bio) <= 300 &&
 		!strings.ContainsRune(p.DisplayName+p.Bio, 0)
 }
+
+type Person struct {
+	Username    string `json:"username"`
+	DisplayName string `json:"displayName"`
+}
+
+func (s *server) search(w http.ResponseWriter, r *http.Request, member string) error {
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	if utf8.RuneCountInString(q) < 2 || !utf8.ValidString(q) || strings.ContainsRune(q, 0) {
+		return status(400)
+	}
+	rows, err := s.db.Query(r.Context(), `SELECT name,display_name FROM members
+ WHERE NOT pending AND NOT suspended AND name<>$1
+ AND (strpos(lower(name),lower($2))>0 OR strpos(lower(display_name),lower($2))>0)
+ ORDER BY lower(name)=lower($2) DESC,name=$2 DESC,name`, member, q)
+	if err != nil {
+		return err
+	}
+	matches, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Person])
+	if err != nil {
+		return err
+	}
+	return respond(w, 200, matches)
+}

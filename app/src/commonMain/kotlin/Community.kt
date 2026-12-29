@@ -39,7 +39,15 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         private set
     var friends by mutableStateOf(emptyList<Relationship>())
         private set
-    var friendName by mutableStateOf("")
+    var matches by mutableStateOf<List<Person>?>(null)
+        private set
+    private var query by mutableStateOf("")
+    var friendName: String
+        get() = query
+        set(value) {
+            query = value
+            matches = null
+        }
     var memories by mutableStateOf(emptyList<Memory>())
         private set
     var more by mutableStateOf(false)
@@ -159,9 +167,18 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         message = "Profile saved."
     }
 
+    fun search() = launch {
+        val requested = friendName
+        val results = client.search(requested)
+        if (requested == friendName) matches = results
+    }
+
     fun friend(name: String, approve: Boolean) = launch {
         client.setFriend(name, approve)
-        if (approve && friendName == name) friendName = ""
+        if (approve) {
+            friendName = ""
+            message = if (friends.any { it.username == name }) "Request accepted." else "Request sent to @$name."
+        }
         refreshContent()
     }
 

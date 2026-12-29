@@ -221,6 +221,28 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/Hidden'}
         default: {$ref: '#/components/responses/Failure'}
+  /people:
+    get:
+      operationId: search
+      summary: Search other active members by literal username or display name fragment, ignoring case
+      parameters:
+        - {name: q, in: query, required: true, schema: {type: string, minLength: 2}}
+      responses:
+        '200':
+          description: Exact username first, then alphabetical
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [username, displayName]
+                  properties:
+                    username: {type: string}
+                    displayName: {type: string}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        default: {$ref: '#/components/responses/Failure'}
   /friends:
     get:
       operationId: friends

@@ -263,17 +263,33 @@ private fun Photo(
 @Composable
 private fun AddFriend(model: Community) {
     val name = model.friendName
-    OutlinedTextField(name, { model.friendName = it.trim() }, Modifier.fillMaxWidth(),
-        label = { Text("Friend's username") }, singleLine = true,
+    OutlinedTextField(name, { model.friendName = it }, Modifier.fillMaxWidth(),
+        label = { Text("Username or display name") }, singleLine = true,
+        supportingText = { Text("Enter at least two characters.") },
         trailingIcon = {
-            IconButton({ model.friend(name, true) }, enabled = name.isNotEmpty() && !model.busy) {
-                Icon(Icons.Rounded.PersonAdd, "Send request")
+            IconButton(model::search, enabled = name.trim().length >= 2 && !model.busy) {
+                Icon(Icons.Rounded.Search, "Search members")
             }
         })
-    val hint = if (model.friends.isEmpty() && !model.refreshFailed && !model.busy) {
-        "Add your first friend by username. Both of you must accept."
-    } else "Both people must accept before a friendship starts."
-    Text(hint, Modifier.padding(vertical = 10.dp))
+    model.matches?.let { results ->
+        if (results.isEmpty()) Text("No active members found.")
+        for (person in results) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    if (person.displayName.isNotBlank()) Text(person.displayName)
+                    Text("@${person.username}")
+                }
+                val state = model.friends.find { it.username == person.username }?.state
+                when (state) {
+                    "friends" -> Text("Friends")
+                    "outgoing" -> Text("Request sent")
+                    else -> TextButton({ model.friend(person.username, true) }, enabled = !model.busy) {
+                        Text(if (state == "incoming") "Accept" else "Send request")
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

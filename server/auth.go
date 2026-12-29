@@ -32,6 +32,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("DELETE /api/v1/replies/{replyId}", s.handle(s.deleteReply, true))
 	mux.HandleFunc("GET /api/v1/server", s.handle(s.info, false))
 	mux.HandleFunc("POST /api/v1/registrations", s.handle(s.register, false))
+	mux.HandleFunc("GET /api/v1/people", s.handle(s.search, true))
 	mux.HandleFunc("GET /api/v1/friends", s.handle(s.friends, true))
 	mux.HandleFunc("PUT /api/v1/friends/{username}", s.handle(s.approve, true))
 	mux.HandleFunc("DELETE /api/v1/friends/{username}", s.handle(s.removeFriend, true))
