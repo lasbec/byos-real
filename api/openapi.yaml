@@ -143,6 +143,7 @@ paths:
               additionalProperties: false
               required: [front, rear]
               properties:
+                title: {$ref: '#/components/schemas/Title'}
                 front: {type: string, format: binary}
                 rear: {type: string, format: binary}
             encoding:
@@ -175,6 +176,27 @@ paths:
           content:
             image/jpeg:
               schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        default: {$ref: '#/components/responses/Failure'}
+  /photos/{id}/title:
+    put:
+      operationId: editTitle
+      summary: Replace the title of your own post, using an empty string to clear it
+      parameters:
+        - {$ref: '#/components/parameters/PostId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: {$ref: '#/components/schemas/Title'}
+      responses:
+        '204': {description: Saved}
+        '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/Hidden'}
         default: {$ref: '#/components/responses/Failure'}
@@ -415,12 +437,14 @@ components:
       properties:
         start: {type: integer, format: int64}
         deadline: {type: integer, format: int64, description: Before the five-second grace period}
+    Title: {type: string, maxLength: 64, description: One line of UTF-8 text}
     Post:
       type: object
       required: [id, author, late]
       properties:
         id: {type: string, format: uuid}
         author: {type: string}
+        title: {$ref: '#/components/schemas/Title'}
         late: {type: boolean}
   responses:
     Invalid: {description: Invalid request or malformed JPEG}

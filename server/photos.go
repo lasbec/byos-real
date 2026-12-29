@@ -11,7 +11,9 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -42,7 +44,7 @@ func sanitize(raw []byte) ([]byte, error) {
 	return clean.Bytes(), nil
 }
 
-func parsePhotos(reader *multipart.Reader, fields ...string) (map[string][]byte, error) {
+func parsePhotos(reader *multipart.Reader, title *string, fields ...string) (map[string][]byte, error) {
 	photos := make(map[string][]byte, len(fields))
 	for _, name := range fields {
 		photos[name] = nil
@@ -56,6 +58,15 @@ func parsePhotos(reader *multipart.Reader, fields ...string) (map[string][]byte,
 			return nil, status(400)
 		}
 		camera := part.FormName()
+		if camera == "title" && title != nil {
+			data, err := io.ReadAll(io.LimitReader(part, 257))
+			if err != nil || !validTitle(string(data)) {
+				return nil, status(400)
+			}
+			*title = string(data)
+			title = nil
+			continue
+		}
 		if data, ok := photos[camera]; !ok || data != nil || part.Header.Get("Content-Type") != "image/jpeg" {
 			return nil, status(400)
 		}
@@ -81,7 +92,8 @@ func (s *server) publish(w http.ResponseWriter, r *http.Request, member string) 
 	if err != nil {
 		return status(400)
 	}
-	return s.upload(w, r, []string{"front", "rear"}, func(tx pgx.Tx, id string, received time.Time) (any, error) {
+	var title string
+	return s.upload(w, r, &title, []string{"front", "rear"}, func(tx pgx.Tx, id string, received time.Time) (any, error) {
 		ctx := r.Context()
 		current, err := currentPrompt(ctx, tx, received)
 		if err != nil {
@@ -90,9 +102,9 @@ func (s *server) publish(w http.ResponseWriter, r *http.Request, member string) 
 		if current.Start != start {
 			return nil, status(409)
 		}
-		post := Post{ID: id, Author: member, Late: current.late(received)}
-		tag, err := tx.Exec(ctx, `INSERT INTO posts(id,author,prompt,late) VALUES ($1,$2,$3,$4)
- ON CONFLICT(prompt,author) DO NOTHING`, id, member, start, post.Late)
+		post := Post{Title: title, ID: id, Author: member, Late: current.late(received)}
+		tag, err := tx.Exec(ctx, `INSERT INTO posts(id,author,prompt,late,title) VALUES ($1,$2,$3,$4,$5)
+ ON CONFLICT(prompt,author) DO NOTHING`, id, member, start, post.Late, title)
 		if err != nil {
 			return nil, err
 		}
@@ -105,7 +117,7 @@ func (s *server) publish(w http.ResponseWriter, r *http.Request, member string) 
 
 type saveUpload func(pgx.Tx, string, time.Time) (any, error)
 
-func (s *server) upload(w http.ResponseWriter, r *http.Request, fields []string, save saveUpload) error {
+func (s *server) upload(w http.ResponseWriter, r *http.Request, title *string, fields []string, save saveUpload) error {
 	select {
 	case s.uploads <- struct{}{}:
 		defer func() { <-s.uploads }()
@@ -126,7 +138,7 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request, fields []string,
 	if err != nil {
 		return status(400)
 	}
-	photos, err := parsePhotos(parts, fields...)
+	photos, err := parsePhotos(parts, title, fields...)
 	if err != nil {
 		return err
 	}
@@ -303,4 +315,23 @@ func (s *server) removeDue(ctx context.Context) error {
 		}
 	}
 	return errors.Join(failures...)
+}
+
+func validTitle(title string) bool {
+	return utf8.ValidString(title) && utf8.RuneCountInString(title) <= 64 && !strings.ContainsAny(title, "\x00\r\n\u0085\u2028\u2029")
+}
+func (s *server) editTitle(w http.ResponseWriter, r *http.Request, member string) error {
+	var input struct{ Title *string }
+	if readJSON(w, r, 1024, &input) != nil || input.Title == nil || !validTitle(*input.Title) {
+		return status(400)
+	}
+	tag, err := s.db.Exec(r.Context(), "UPDATE posts SET title=$1 WHERE id::text=$2 AND author=$3", *input.Title, r.PathValue("id"), member)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return status(404)
+	}
+	w.WriteHeader(204)
+	return nil
 }

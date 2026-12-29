@@ -42,7 +42,7 @@ func TestUploadValidation(t *testing.T) {
 	}
 	for _, names := range [][]string{{"front"}, {"rear", "rear"}, {"front", "rear", "other"}} {
 		data, kind := multipartPhotos(t, names...)
-		if _, err := parsePhotos(multipart.NewReader(data, kind), "front", "rear"); !errors.Is(err, status(400)) {
+		if _, err := parsePhotos(multipart.NewReader(data, kind), nil, "front", "rear"); !errors.Is(err, status(400)) {
 			t.Errorf("accepted %v", names)
 		}
 	}
@@ -77,12 +77,12 @@ func TestGracePeriod(t *testing.T) {
 func TestInterruptedMultipartUpload(t *testing.T) {
 	body, boundary := multipartPhotos(t, "front", "rear")
 	withoutNewline := bytes.NewReader(body.Bytes()[:body.Len()-2])
-	if _, err := parsePhotos(multipart.NewReader(withoutNewline, boundary), "front", "rear"); err != nil {
+	if _, err := parsePhotos(multipart.NewReader(withoutNewline, boundary), nil, "front", "rear"); err != nil {
 		t.Fatal(err)
 	}
 	for _, missing := range []int{3, 4, 5} {
 		truncated := bytes.NewReader(body.Bytes()[:body.Len()-missing])
-		if _, err := parsePhotos(multipart.NewReader(truncated, boundary), "front", "rear"); !errors.Is(err, status(400)) {
+		if _, err := parsePhotos(multipart.NewReader(truncated, boundary), nil, "front", "rear"); !errors.Is(err, status(400)) {
 			t.Errorf("missing %d bytes: got %v, want invalid request", missing, err)
 		}
 	}

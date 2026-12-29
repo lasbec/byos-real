@@ -111,6 +111,7 @@ internal fun Home(model: Community, today: Updates) {
                     when {
                         draft != null -> item {
                             PostingWindow(today.current)
+                            TitleField(model.title) { model.title = it }
                             PhotoPair(model, null, draft)
                             Text("Share both photos as ${model.username} on ${model.server}",
                                 Modifier.padding(vertical = 14.dp))
@@ -185,6 +186,7 @@ private fun PostItem(model: Community, post: Post, conversation: Boolean) {
             IconButton({ confirm = true }) { Icon(Icons.Rounded.DeleteOutline, "Delete post") }
         }
     }
+    PostDetails(model, post)
     PhotoPair(model, post.id, null)
     if (conversation) {
         TextButton({ model.openPost(post) }, enabled = !model.busy) {

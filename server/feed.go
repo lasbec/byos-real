@@ -22,6 +22,7 @@ func (p Prompt) late(received time.Time) bool {
 }
 
 type Post struct {
+	Title  string `json:"title"`
 	ID     string `json:"id"`
 	Author string `json:"author"`
 	Late   bool   `json:"late"`
@@ -63,7 +64,7 @@ func (s *server) updates(w http.ResponseWriter, r *http.Request, member string) 
 	if err != nil {
 		return err
 	}
-	rows, err = s.db.Query(ctx, `SELECT id::text,author,late FROM visible_posts($1,$2) WHERE prompt=$2 ORDER BY author`, member, current.Start)
+	rows, err = s.db.Query(ctx, `SELECT title,id::text,author,late FROM visible_posts($1,$2) WHERE prompt=$2 ORDER BY author`, member, current.Start)
 	if err != nil {
 		return err
 	}

@@ -68,6 +68,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
     var comment by mutableStateOf("")
     var pendingReaction by mutableStateOf<ByteArray?>(null)
         private set
+    var title by mutableStateOf("")
     var draft by mutableStateOf<Capture?>(null)
         private set
 
@@ -133,7 +134,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
     }
 
     private fun applyUpdates(updates: Updates) {
-        if (updates.current != today?.current || updates.unlocked) draft = null
+        if (updates.current != today?.current || updates.unlocked) discard()
         if (selected !in updates.posts) closePost()
         today = updates
         device.schedule(updates.upcoming)
@@ -204,14 +205,23 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
     }
 
     fun discard() {
+        title = ""
         draft = null
     }
 
     fun publish() = launch {
         val pair = checkNotNull(draft)
-        client.publish(checkNotNull(today).current.start, pair.front, pair.rear)
+        client.publish(checkNotNull(today).current.start, pair.front, pair.rear, title)
         discard()
         refreshContent()
+    }
+
+    fun editTitle(post: Post, input: String) = launch {
+        client.editTitle(post.id, input)
+        val edited = post.copy(title = input)
+        if (selected?.id == post.id) selected = edited
+        memories = memories.map { if (it.post.id == post.id) it.copy(post = edited) else it }
+        applyUpdates(client.refresh())
     }
 
     fun deletePost(post: Post) = launch {

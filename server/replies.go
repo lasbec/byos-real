@@ -49,7 +49,7 @@ func (s *server) reply(w http.ResponseWriter, r *http.Request, member string) er
 	}
 	switch mediaType {
 	case "multipart/form-data":
-		return s.upload(w, r, []string{"reaction"}, func(tx pgx.Tx, id string, received time.Time) (any, error) {
+		return s.upload(w, r, nil, []string{"reaction"}, func(tx pgx.Tx, id string, received time.Time) (any, error) {
 			return insertReply(tx, r, member, id, "", received)
 		})
 	case "application/json":

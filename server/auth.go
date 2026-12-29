@@ -42,6 +42,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/updates", s.handle(s.updates, true))
 	mux.HandleFunc("POST /api/v1/posts/{prompt}", s.handle(s.publish, true))
 	mux.HandleFunc("GET /api/v1/photos/{id}/{camera}", s.handle(s.photo, true))
+	mux.HandleFunc("PUT /api/v1/photos/{id}/title", s.handle(s.editTitle, true))
 	mux.HandleFunc("DELETE /api/v1/photos/{id}", s.handle(s.deletePost, true))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "private, no-store")

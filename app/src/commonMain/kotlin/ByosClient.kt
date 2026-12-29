@@ -33,7 +33,7 @@ internal val usernamePattern = Regex("[a-zA-Z0-9_-]{1,40}")
 data class Prompt(val start: Long, val deadline: Long)
 
 @Serializable
-data class Post(val id: String, val author: String, val late: Boolean)
+data class Post(val id: String, val author: String, val late: Boolean, val title: String = "")
 
 @Serializable
 data class Updates(
@@ -190,11 +190,12 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
 
     suspend fun refresh(): Updates = lock.withLock { refreshLocked() }
 
-    suspend fun publish(prompt: Long, front: ByteArray, rear: ByteArray): Post = lock.withLock {
+    suspend fun publish(prompt: Long, front: ByteArray, rear: ByteArray, title: String = ""): Post = lock.withLock {
         require(prompt == updates?.current?.start)
         val jpeg = Headers.build { append(HttpHeaders.ContentType, "image/jpeg") }
         val body = MultiPartFormDataContent(
             formData {
+                if (title.isNotEmpty()) append("title", title)
                 append("front", front, jpeg)
                 append("rear", rear, jpeg)
             },
@@ -259,6 +260,10 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
 
     suspend fun photo(id: String, camera: Camera): ByteArray = lock.withLock {
         send("photos/${resourceId(id)}/${camera.name.lowercase()}").body<ByteArray>()
+    }
+
+    suspend fun editTitle(id: String, title: String): Unit = lock.withLock {
+        send("photos/${resourceId(id)}/title", HttpMethod.Put, json.encodeToString(mapOf("title" to title)))
     }
 
     suspend fun deletePost(id: String) = lock.withLock {
