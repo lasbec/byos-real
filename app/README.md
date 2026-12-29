@@ -62,8 +62,8 @@ the next 30 prompts. Sign out to remove the saved session and cancel reminders b
 - [Download the latest APK from main](https://github.com/lasbec/byos-real/releases/latest/download/byos-real.apk).
 - Find older APKs under the `android-main-*` tags on the [Releases page](https://github.com/lasbec/byos-real/releases).
 
-`Checks` publishes after the unit tests, Android lint and APK builds pass in a manual run on `main`.
-Version codes equal the Checks run number plus one. Retries reuse a draft or leave a published release intact.
+`Publish app` publishes after the unit tests, Android lint and APK builds pass in a manual run on `main`.
+Version codes equal the workflow run number plus one. Retries reuse a draft or leave a published release intact.
 Only a higher run number advances the latest APK. Keep the workflow filename and Android tag prefix unchanged.
 Install newer builds over a release signed with the same key. Switching from an APK signed with a different key
 requires uninstalling it first, which removes the local app data.
@@ -78,7 +78,7 @@ base64 < "$HOME/byos-real-android.p12" | tr -d '\n' | gh secret set ANDROID_KEYS
 gh secret set ANDROID_KEYSTORE_PASSWORD
 ```
 
-Enter the keystore password when prompted by `gh secret set`. Once both repository secrets are set, run `Checks`
+Enter the keystore password when prompted by `gh secret set`. Once both repository secrets are set, run `Publish app`
 on `main` from the Actions tab to publish the first APK.
 
 ## Phone checklist

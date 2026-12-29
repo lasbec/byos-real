@@ -27,7 +27,7 @@ npx and the prerequisites in [app/README.md](app/README.md). It requires no emul
 
 Open GitHub Actions, select a workflow and choose **Run workflow**. All workflows start manually.
 
-- [Checks](.github/workflows/checks.yml) runs both suites, builds a debug APK and runs Android lint.
+- [Publish app](.github/workflows/checks.yml) runs both suites, builds a debug APK and runs Android lint.
   On `main` it also signs and publishes the [Android release](app/README.md#android-downloads).
   APK artifacts expire after seven days.
 - [Publish server](.github/workflows/server.yml) tests and publishes the
