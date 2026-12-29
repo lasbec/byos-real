@@ -25,8 +25,10 @@ PostgreSQL and checks the Kotlin client and Compose UI against a temporary HTTPS
 includes setup. Both commands use GNU Make and GNU timeout. The extended suite additionally needs Node.js with
 npx and the prerequisites in [app/README.md](app/README.md). It requires no emulator or real photos.
 
-[Checks](.github/workflows/checks.yml) runs the unit suite, Android debug build and Android lint on pull requests
-and pushes to main. Run it manually for a significant change or push a `v*` tag to include the extended suite and
-the two server image architectures. The workflow retains build artifacts for seven days.
-Pushes and manual runs on `main` publish a signed APK after the required checks pass.
-See the [Android downloads](app/README.md#android-downloads).
+Open GitHub Actions, select a workflow and choose **Run workflow**. All workflows start manually.
+
+- [Checks](.github/workflows/checks.yml) runs both suites, builds a debug APK and runs Android lint.
+  On `main` it also signs and publishes the [Android release](app/README.md#android-downloads).
+  APK artifacts expire after seven days.
+- [Publish server](.github/workflows/server.yml) tests and publishes the
+  [multi-platform image](server/README.md#server-images) from `main`.
