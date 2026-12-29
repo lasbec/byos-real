@@ -112,7 +112,7 @@ td:last-child .buttons { justify-content: end }
 td { max-width: 32ch }
 td button, td select { font-size: .95rem; min-height: 2.15rem; padding: .3rem .6rem }
 .slots { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: .65rem }
-.slots input { font: 1.65rem/1.5 sans-serif; text-align: center; padding-inline: 0 }
+.emoji, .slots input { font: 1.65rem/1.5 sans-serif; text-align: center; padding-inline: 0 }
 @media (max-width: 68rem) {
   .columns { grid-template-columns: minmax(0,1fr) }
   nav { order: 1; width: 100%; gap: .2rem }

@@ -19,6 +19,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/forPelevin/gomoji"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/skip2/go-qrcode"
@@ -124,7 +125,8 @@ func (s *server) mountAdmin(mux *http.ServeMux) {
 		var id string
 		query := "SELECT id::text FROM posts WHERE id::text=$1"
 		if r.PathValue("camera") == "reaction" {
-			query = "SELECT id::text FROM replies WHERE id::text=$1 AND body=''"
+			query = `SELECT r.id::text FROM replies r WHERE r.id::text=$1 AND body='' AND slot IS NULL
+ UNION ALL SELECT id::text FROM selfies WHERE id::text=$1`
 		}
 		err := s.db.QueryRow(r.Context(), query, r.PathValue("id")).Scan(&id)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -210,11 +212,12 @@ type moderatedPost struct {
 }
 type catalogRow struct{ ID, Body string }
 type moderatedReply struct {
-	ID, Author, Recipient, Text, Sent string
+	ID, Author, Recipient, Text, Sent, Emoji, Selfie string
 }
 type adminPage struct {
 	SignedIn    bool
 	View        string
+	RealMojis   []string
 	Host        string
 	Invitations adminList[invitation]
 	Pending     []string
@@ -236,8 +239,8 @@ func (s *server) renderAdmin(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	page := adminPage{SignedIn: true, Host: r.Host}
 	cfg := &page.Settings
-	err := s.db.QueryRow(ctx, `SELECT registration,friends_only,timezone,start_hour,end_hour,window_seconds,retention_days,
- (SELECT count(*) FROM posts), (SELECT count(*) FROM members WHERE NOT pending) FROM settings`).Scan(&cfg.Registration, &cfg.FriendsOnly, &cfg.Timezone, &cfg.Start, &cfg.End, &cfg.Window, &cfg.Retention, &page.Count, &page.MemberCount)
+	err := s.db.QueryRow(ctx, `SELECT registration,friends_only,timezone,start_hour,end_hour,window_seconds,retention_days,realmojis,
+ (SELECT count(*) FROM posts), (SELECT count(*) FROM members WHERE NOT pending) FROM settings`).Scan(&cfg.Registration, &cfg.FriendsOnly, &cfg.Timezone, &cfg.Start, &cfg.End, &cfg.Window, &cfg.Retention, &page.RealMojis, &page.Count, &page.MemberCount)
 	if err != nil {
 		return err
 	}
@@ -277,8 +280,10 @@ func (s *server) renderAdmin(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 		page.Replies, err = adminRows[moderatedReply](ctx, s.db, filters, "replies", `
- SELECT r.id::text, author.author, parent.author, r.body, to_char(r.created AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI')
+ SELECT r.id::text, author.author, parent.author, r.body, to_char(r.created AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI'),
+ COALESCE(settings.realmojis[r.slot],''),COALESCE(selfies.id::text,'')
  FROM replies r JOIN posts author ON r.responder=author.id JOIN posts parent ON r.parent=parent.id
+ CROSS JOIN settings LEFT JOIN selfies ON selfies.member=author.author AND selfies.slot=r.slot
  WHERE strpos(lower(author.author),lower($1))>0 ORDER BY r.created DESC,r.id LIMIT $2 OFFSET $3`)
 		if err != nil {
 			return err
@@ -408,6 +413,18 @@ func (s *server) changeCommunity(r *http.Request, action string) error {
 			return status(404)
 		}
 		return s.removeDue(ctx)
+	case "realmojis":
+		emojis := form["emoji"]
+		if len(emojis) != 5 {
+			return status(400)
+		}
+		for _, emoji := range emojis {
+			if _, err := gomoji.GetInfo(emoji); err != nil {
+				return status(400)
+			}
+		}
+		_, err := s.db.Exec(ctx, "UPDATE settings SET realmojis=$1", emojis)
+		return err
 	case "settings":
 		return s.saveSettings(ctx, form.Get)
 	default:

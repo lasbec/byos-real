@@ -179,3 +179,42 @@ func TestAdminExcuses(t *testing.T) {
 		t.Fatal("removing published excuse should preserve post")
 	}
 }
+
+func TestAdminRealMoji(t *testing.T) {
+	s := &server{db: testDatabase(t), media: t.TempDir(), now: time.Now}
+	ctx := t.Context()
+	if err := s.initializeSettings(ctx); err != nil {
+		t.Fatal(err)
+	}
+	_, err := s.db.Exec(ctx, `
+ INSERT INTO members(name,password_hash) VALUES ('alice','unused');
+ INSERT INTO prompts VALUES ('1970-01-01',10,130);
+ INSERT INTO posts(author,prompt,late) VALUES ('alice',10,false);
+ INSERT INTO replies(parent,responder,slot,body) SELECT id,id,2,'' FROM posts;`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	visit := adminBrowser(t, s)
+	const path = "/admin?view=moderation"
+	if !strings.Contains(visit(path, nil, 200), "😏") {
+		t.Fatal("missing initial emoji")
+	}
+	form := url.Values{"action": {"realmojis"}, "emoji": {"🫠", "🫨", "🫥", "🫣", "🥸"}}
+	visit("/admin", form, 303)
+	for _, invalid := range []string{"abc", "🫨🫨", ""} {
+		form["emoji"][1] = invalid
+		visit("/admin", form, 400)
+	}
+	form["emoji"] = form["emoji"][:4]
+	visit("/admin", form, 400)
+	if !strings.Contains(visit(path, nil, 200), "🫨") {
+		t.Fatal("existing reaction did not follow slot")
+	}
+	var id string
+	if err := s.db.QueryRow(ctx, `INSERT INTO selfies VALUES ('alice',2,gen_random_uuid()) RETURNING id::text`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(visit(path, nil, 200), "/admin/photos/"+id+"/reaction") {
+		t.Fatal("existing reaction did not follow selfie")
+	}
+}

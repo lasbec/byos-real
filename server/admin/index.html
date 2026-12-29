@@ -132,7 +132,9 @@
         <tr>
           <td>{{.Author}} → {{.Recipient}}<small>{{.Sent}} UTC</small></td>
           <td>
-            {{if .Text}}{{.Text}}{{else}}
+            {{if .Text}}{{.Text}}{{else if .Selfie}}
+            <a href="/admin/photos/{{.Selfie}}/reaction" target="_blank" rel="noopener">View RealMoji selfie</a>
+            {{else if .Emoji}}<span class="emoji">{{.Emoji}}</span>{{else}}
             <a href="/admin/photos/{{.ID}}/reaction" target="_blank" rel="noopener">View photo reaction</a>
             {{end}}
           </td>
@@ -212,6 +214,16 @@
       </form>
     </section>
   </div>
+  <section id="realmojis">
+    <h2>RealMoji</h2>
+    <p>Choose one emoji per slot. Existing reactions use the new emoji unless the member has a selfie.</p>
+    <form method="post" class="stack">
+      <div class="slots">
+        {{range .RealMojis}}<input name="emoji" aria-label="Slot emoji" value="{{.}}" required>{{end}}
+      </div>
+      <div><button name="action" value="realmojis">Save emojis</button></div>
+    </form>
+  </section>
   {{end}}
 </main>
 {{else}}
