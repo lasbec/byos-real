@@ -60,3 +60,4 @@ article[role=alert] { margin-bottom: 1.4rem; background: #fff1ed; border-color: 
 .search { align-items: end; margin-bottom: 1rem }
 .search a, .pages a { color: var(--blue); font-weight: 600; padding-block: .6rem }
 .pages { justify-content: space-between }
+#open { color: var(--blue); font-weight: 650 }

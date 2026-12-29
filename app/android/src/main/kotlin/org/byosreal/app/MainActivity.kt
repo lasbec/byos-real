@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,6 +19,7 @@ import byosreal.ByosApp
 import byosreal.ByosClient
 import byosreal.Capture
 import byosreal.Device
+import byosreal.Invitation
 import byosreal.Prompt
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
@@ -32,6 +34,7 @@ class MainActivity : ComponentActivity(), Device {
     private val engine = OkHttp.create()
     private lateinit var client: ByosClient
     private val reminders by lazy { Reminders(this) }
+    private var address by mutableStateOf("")
     private var foreground by mutableStateOf(false)
     private var camera by mutableStateOf<CancellableContinuation<Capture?>?>(null)
     private var onlyFront by mutableStateOf(false)
@@ -52,9 +55,7 @@ class MainActivity : ComponentActivity(), Device {
         val sessions = AndroidSessions(this)
         client = ByosClient(engine, sessions)
         if (sessions.load() == null) reminders.replace(emptyList())
-        val address = if (intent.action == Intent.ACTION_SEND) {
-            intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty().trim().take(512)
-        } else ""
+        receiveInvitation(intent)
         setContent {
             ByosApp(client, this, address, foreground && camera == null)
             camera?.let { continuation ->
@@ -65,6 +66,30 @@ class MainActivity : ComponentActivity(), Device {
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        receiveInvitation(intent)
+    }
+
+    private fun receiveInvitation(intent: Intent) {
+        val link = when (intent.action) {
+            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()
+            Intent.ACTION_VIEW -> intent.dataString
+            else -> return
+        }
+        if (link.isNullOrEmpty() || link.length > 512 ||
+            (intent.action == Intent.ACTION_VIEW && runCatching { Invitation.parse(link) }.isFailure)
+        ) {
+            Toast.makeText(this, R.string.invalid_invitation, Toast.LENGTH_LONG).show()
+            return
+        }
+        address = link
+        if (client.savedSession() != null) {
+            Toast.makeText(this, R.string.sign_out_first, Toast.LENGTH_LONG).show()
         }
     }
 

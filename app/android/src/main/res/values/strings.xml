@@ -2,4 +2,6 @@
     <string name="app_name">ByosReal</string>
     <string name="reminders">Daily reminders</string>
     <string name="prompt">Time to share a moment</string>
+    <string name="invalid_invitation">Invalid invitation. Check the link with your server administrator.</string>
+    <string name="sign_out_first">Sign out to review this invitation.</string>
 </resources>

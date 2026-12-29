@@ -87,4 +87,5 @@ The dashboard includes a local copy of HTMX 2.0.11 under the Zero-Clause BSD lic
 Registration defaults to invitation only. Issue a seven-day single-use code in the dashboard and share its
 link privately. The operator can revoke it before use. Switch to open registration, manual approval or
 administrator-created accounts only in server settings. Pending members cannot sign in until approved.
-Invitation QR codes are generated on the server. Opening a link displays the origin and code for manual entry.
+Invitation QR codes are generated on the server. Opening a link shows the origin and code for manual entry
+and offers to open the invitation directly in ByosReal for Android.

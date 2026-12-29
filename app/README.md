@@ -27,6 +27,8 @@ Gradle 8.14.3. Point `ANDROID_HOME` at the SDK. From `app/` run these commands.
   `gradle -p android installDebug` and launch ByosReal. Android 8 or later and both cameras are required.
 - Run lint with `gradle -p android lintDebug`. Run shared tests with `gradle jvmTest`.
 - On a device, enter the server URL, scan the operator's QR code or share the invitation as plain text.
+  Opening an HTTPS invitation in the browser also offers an Android link for the installed app.
+  If another account is active, sign out to review the incoming invitation.
   Confirm the origin before creating an account. Allow camera access for capture and notifications for reminders.
 
 CameraX captures the rear photo followed by the front photo. Review both before posting.
