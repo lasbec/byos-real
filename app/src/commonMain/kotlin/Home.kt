@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -211,13 +212,14 @@ private fun PostItem(model: Community, post: Post, conversation: Boolean) {
 @Composable
 private fun PhotoPair(model: Community, id: String?, capture: Capture?) {
     var frontLarge by remember(id, capture) { mutableStateOf(false) }
+    val inset = remember(id, capture) { Inset() }
     val swap = if (frontLarge) "Enlarge rear photo" else "Enlarge front photo"
-    Box(Modifier.fillMaxWidth().aspectRatio(.89f).clip(corners).clickable(onClickLabel = swap) {
+    Box(Modifier.fillMaxWidth().aspectRatio(.89f).onSizeChanged(inset::resizeFrame).clip(corners).clickable(onClickLabel = swap) {
         frontLarge = !frontLarge
     }) {
         for (main in listOf(true, false)) {
             val camera = if (frontLarge == main) Camera.FRONT else Camera.REAR
-            val layout = if (main) Modifier.fillMaxSize() else Modifier.padding(12.dp)
+            val layout = if (main) Modifier.fillMaxSize() else inset.modifier().padding(12.dp)
                 .fillMaxWidth(.32f).aspectRatio(.82f).clip(corners)
                 .background(MaterialTheme.colorScheme.surface).padding(3.dp).clip(corners)
             key(camera) {
