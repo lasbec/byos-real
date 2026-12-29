@@ -46,7 +46,7 @@ class CommunityTest {
         val device = object : Device {
             override suspend fun capture() = next
             override suspend fun reaction(): ByteArray? = null
-            override suspend fun decode(jpeg: ByteArray): ImageBitmap = error("No photos")
+            override suspend fun decode(jpeg: ByteArray, maxDimension: Int): ImageBitmap = error("No photos")
             override fun schedule(prompts: List<Prompt>) { scheduled = prompts }
         }
         ByosClient(engine).use { client ->
@@ -112,7 +112,7 @@ class CommunityTest {
         val device = object : Device {
             override suspend fun capture(): Capture? = null
             override suspend fun reaction() = byteArrayOf((++captures).toByte())
-            override suspend fun decode(jpeg: ByteArray): ImageBitmap = error("No photos")
+            override suspend fun decode(jpeg: ByteArray, maxDimension: Int): ImageBitmap = error("No photos")
             override fun schedule(prompts: List<Prompt>) = Unit
         }
         suspend fun finish() = coroutineContext.job.children.toList().joinAll()

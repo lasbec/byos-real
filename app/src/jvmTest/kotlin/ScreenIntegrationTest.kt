@@ -33,7 +33,7 @@ class ScreenIntegrationTest {
                 ImageIO.write(BufferedImage(5, 6, BufferedImage.TYPE_INT_RGB), "jpeg", this)
             }.toByteArray()
 
-            override suspend fun decode(jpeg: ByteArray): ImageBitmap {
+            override suspend fun decode(jpeg: ByteArray, maxDimension: Int): ImageBitmap {
                 if (failNextDecode) {
                     failNextDecode = false
                     error("Temporary image failure")

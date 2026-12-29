@@ -50,7 +50,7 @@ private class PreviewDevice(private val frame: Frame) : Device {
 
     override suspend fun reaction() = choose("Reaction JPEG")
 
-    override suspend fun decode(jpeg: ByteArray): ImageBitmap = withContext(Dispatchers.Default) {
+    override suspend fun decode(jpeg: ByteArray, maxDimension: Int): ImageBitmap = withContext(Dispatchers.Default) {
         Image.makeFromEncoded(jpeg).toComposeImageBitmap()
     }
 

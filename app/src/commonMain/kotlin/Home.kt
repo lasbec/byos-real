@@ -227,13 +227,20 @@ private fun PhotoPair(model: Community, id: String?, capture: Capture?) {
 }
 
 @Composable
-private fun Photo(model: Community, id: Any?, label: String, modifier: Modifier, fetch: suspend () -> ByteArray) {
+private fun Photo(
+    model: Community,
+    id: Any?,
+    label: String,
+    modifier: Modifier,
+    maxDimension: Int = 1536,
+    fetch: suspend () -> ByteArray,
+) {
     var image by remember(id, label) { mutableStateOf<ImageBitmap?>(null) }
     var failed by remember(id, label) { mutableStateOf(false) }
     var attempt by remember(id, label) { mutableIntStateOf(0) }
     LaunchedEffect(id, label, attempt) {
         try {
-            image = model.device.decode(fetch())
+            image = model.device.decode(fetch(), maxDimension)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -317,7 +324,7 @@ private fun ReplyForm(model: Community) {
         })
     model.pendingReaction?.let { jpeg ->
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Photo(model, jpeg, "Unsent reaction", Modifier.size(56.dp).clip(CircleShape)) { jpeg }
+            Photo(model, jpeg, "Unsent reaction", Modifier.size(56.dp).clip(CircleShape), maxDimension = 384) { jpeg }
             TextButton(model::sendReaction, enabled = !model.busy) { Text("Retry reaction") }
             TextButton(model::discardReaction, enabled = !model.busy) { Text("Discard") }
         }
@@ -330,7 +337,7 @@ private fun ReplyRow(model: Community, reply: Reply) {
         Column(Modifier.weight(1f)) {
             Text(reply.author, fontWeight = FontWeight.SemiBold)
             if (reply.text.isEmpty()) {
-                Photo(model, reply.id, "Photo reaction", Modifier.size(100.dp).clip(CircleShape)) {
+                Photo(model, reply.id, "Photo reaction", Modifier.size(100.dp).clip(CircleShape), maxDimension = 384) {
                     model.client.reaction(reply.id)
                 }
             } else Text(reply.text)

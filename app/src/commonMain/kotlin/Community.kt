@@ -15,7 +15,7 @@ interface Device {
     suspend fun scan(): String? = null
     suspend fun capture(): Capture?
     suspend fun reaction(): ByteArray?
-    suspend fun decode(jpeg: ByteArray): ImageBitmap
+    suspend fun decode(jpeg: ByteArray, maxDimension: Int): ImageBitmap
     fun schedule(prompts: List<Prompt>)
 }
 

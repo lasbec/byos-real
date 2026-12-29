@@ -160,7 +160,7 @@ class MainActivity : ComponentActivity(), Device {
     override suspend fun capture() = takePhotos(false)
     override suspend fun reaction() = takePhotos(true)?.front
 
-    override suspend fun decode(jpeg: ByteArray): ImageBitmap = withContext(Dispatchers.Default) {
+    override suspend fun decode(jpeg: ByteArray, maxDimension: Int): ImageBitmap = withContext(Dispatchers.Default) {
         reducedBitmap(jpeg).asImageBitmap()
     }
 
