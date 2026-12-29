@@ -3,6 +3,7 @@ package byosreal
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
@@ -87,8 +88,22 @@ enum class Camera { FRONT, REAR }
 
 class ApiError(val status: Int) : Exception("Server returned HTTP $status")
 
-class ByosClient(engine: HttpClientEngine) : AutoCloseable {
-    private val http = HttpClient(engine) { followRedirects = false }
+@Serializable
+class SavedSession(val address: String, val username: String, val token: String)
+
+interface SessionStorage {
+    fun load(): SavedSession?
+    fun save(session: SavedSession?)
+}
+
+class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? = null) : AutoCloseable {
+    private val http = HttpClient(engine) {
+        followRedirects = false
+        install(HttpTimeout) {
+            connectTimeoutMillis = 10_000
+            requestTimeoutMillis = 90_000
+        }
+    }
     private val json = Json { ignoreUnknownKeys = true }
     private val lock = Mutex()
     private var base: String? = null
@@ -96,6 +111,20 @@ class ByosClient(engine: HttpClientEngine) : AutoCloseable {
 
     var updates: Updates? = null
         private set
+
+    fun savedSession(): SavedSession? = storage?.load()
+
+    suspend fun resume(saved: SavedSession): Updates = lock.withLock {
+        check(session == null)
+        base = origin(saved.address) + "/api/v1"
+        session = Session(saved.token)
+        try {
+            refreshLocked()
+        } catch (failure: Throwable) {
+            clear()
+            throw failure
+        }
+    }
 
     suspend fun serverInfo(server: String): ServerInfo = lock.withLock {
         check(session == null)
@@ -120,8 +149,11 @@ class ByosClient(engine: HttpClientEngine) : AutoCloseable {
         base = origin(server) + "/api/v1"
         try {
             val response = send("session", HttpMethod.Post, json.encodeToString(Credentials(username, password)))
-            session = json.decodeFromString<Session>(response.bodyAsText())
-            refreshLocked()
+            val authenticated = json.decodeFromString<Session>(response.bodyAsText())
+            session = authenticated
+            refreshLocked().also {
+                storage?.save(SavedSession(origin(server), username, authenticated.token))
+            }
         } catch (failure: Throwable) {
             clear()
             throw failure
@@ -133,6 +165,7 @@ class ByosClient(engine: HttpClientEngine) : AutoCloseable {
             if (session != null) send("session", HttpMethod.Delete)
         } finally {
             clear()
+            storage?.save(null)
         }
     }
 
@@ -222,7 +255,10 @@ class ByosClient(engine: HttpClientEngine) : AutoCloseable {
             if (payload is String) contentType(ContentType.Application.Json)
             if (payload != null) setBody(payload)
         }
-        if (response.status.value == 401) clear()
+        if (response.status.value == 401) {
+            clear()
+            storage?.save(null)
+        }
         if (!response.status.isSuccess()) throw ApiError(response.status.value)
         return response
     }

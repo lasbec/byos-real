@@ -85,7 +85,18 @@ fun ByosApp(
                 }
                 Box(Modifier.widthIn(max = 540.dp).fillMaxHeight()) {
                     val today = model.today
-                    if (today == null) {
+                    val saved = model.saved
+                    if (saved != null) {
+                        LaunchedEffect(saved) { model.resume() }
+                        Column(Modifier.align(Alignment.Center).padding(24.dp)) {
+                            Text(saved.username, style = MaterialTheme.typography.headlineSmall)
+                            Text(saved.address)
+                            if (!model.busy) {
+                                Button(model::resume) { Text("Reconnect") }
+                                TextButton(model::signOut) { Text("Forget session") }
+                            }
+                        }
+                    } else if (today == null) {
                         SignIn(model, initialAddress)
                     } else {
                         LaunchedEffect(foreground, model.server) {
@@ -165,13 +176,31 @@ private fun SignIn(model: Community, initialAddress: String) {
         Text(info.ifEmpty { "Use the server your community shared with you." })
         OutlinedTextField(
             address,
-            { address = it.trim(); policy = null; invitation = ""; info = "" },
+            { address = it.trim(); policy = null; invitation = ""; info = ""; password = "" },
             Modifier.fillMaxWidth(),
             label = { Text("Server URL or invitation link") },
             placeholder = { Text("https://photos.example.org") },
             singleLine = true,
             enabled = !model.busy,
         )
+        if (model.device.supportsScan) {
+            TextButton(
+                onClick = {
+                    model.launch {
+                        val scanned = model.device.scan() ?: return@launch
+                        address = scanned
+                        password = ""
+                        invitation = ""
+                        policy = null
+                    }
+                },
+                enabled = !model.busy,
+            ) {
+                Icon(Icons.Rounded.QrCodeScanner, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Scan server or invitation")
+            }
+        }
         if ("/join#" in address) {
             Button(
                 onClick = {

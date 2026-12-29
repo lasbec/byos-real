@@ -11,6 +11,8 @@ import kotlinx.coroutines.launch
 data class Capture(val front: ByteArray, val rear: ByteArray)
 
 interface Device {
+    val supportsScan: Boolean get() = false
+    suspend fun scan(): String? = null
     suspend fun capture(): Capture?
     suspend fun reaction(): ByteArray?
     suspend fun decode(jpeg: ByteArray): ImageBitmap
@@ -20,6 +22,8 @@ interface Device {
 enum class Tab { Today, Friends, Memories, Profile }
 
 class Community(val client: ByosClient, val device: Device, private val scope: CoroutineScope) {
+    var saved by mutableStateOf(client.savedSession())
+        private set
     var server by mutableStateOf("")
         private set
     var username by mutableStateOf("")
@@ -79,6 +83,15 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
             is IllegalArgumentException -> "Check the server address and input."
             else -> "Could not complete the request. Check the connection and try again."
         }
+    }
+
+    fun resume() = launch {
+        val account = checkNotNull(saved)
+        val updates = client.resume(account)
+        server = account.address
+        username = account.username
+        saved = null
+        applyUpdates(updates)
     }
 
     fun signIn(address: String, name: String, password: String) = launch {
@@ -182,6 +195,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
     }
 
     private fun reset() {
+        saved = null
         server = ""
         username = ""
         today = null
