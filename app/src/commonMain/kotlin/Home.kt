@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.time.Clock
@@ -94,8 +95,9 @@ internal fun Home(model: Community, today: Updates) {
                 Spacer(Modifier.width(8.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                Text(model.server.removePrefix("https://"), style = MaterialTheme.typography.bodySmall)
+                Text(title, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(model.server.removePrefix("https://"), style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             IconButton(model::refresh, enabled = !model.busy) { Icon(Icons.Rounded.Refresh, "Refresh") }
         }
@@ -285,27 +287,30 @@ private fun FriendRow(model: Community, link: Relationship) {
             confirmButton = { TextButton({ profile = null }) { Text("Close") } },
         )
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(link.username, Modifier.clickable(enabled = link.state == "friends") {
-                model.launch { profile = model.client.profile(link.username) }
-            }, fontWeight = FontWeight.Bold)
+    Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().clickable(enabled = link.state == "friends", onClickLabel = "View profile") {
+            model.launch { profile = model.client.profile(link.username) }
+        }.padding(vertical = 4.dp)) {
+            Text(link.username, fontWeight = FontWeight.Bold)
             Text(when (link.state) {
                 "incoming" -> "Wants to be friends"
                 "outgoing" -> "Request sent"
                 else -> "Friends"
             }, style = MaterialTheme.typography.bodySmall)
         }
-        if (link.state == "incoming") {
-            TextButton({ model.friend(link.username, true) }, enabled = !model.busy) { Text("Accept") }
+        Row(Modifier.align(Alignment.End)) {
+            if (link.state == "incoming") {
+                TextButton({ model.friend(link.username, true) }, enabled = !model.busy) { Text("Accept") }
+            }
+            TextButton({ model.friend(link.username, false) }, enabled = !model.busy) {
+                Text(when (link.state) {
+                    "incoming" -> "Decline"
+                    "outgoing" -> "Cancel"
+                    else -> "Remove"
+                })
+            }
         }
-        TextButton({ model.friend(link.username, false) }, enabled = !model.busy) {
-            Text(when (link.state) {
-                "incoming" -> "Decline"
-                "outgoing" -> "Cancel"
-                else -> "Remove"
-            })
-        }
+        HorizontalDivider()
     }
 }
 

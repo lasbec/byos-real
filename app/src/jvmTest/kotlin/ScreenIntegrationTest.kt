@@ -8,7 +8,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.http.HttpStatusCode
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
@@ -18,29 +21,62 @@ import org.junit.Test
 class ScreenIntegrationTest {
     @get:Rule val ui = createComposeRule()
 
+    private val camera = object : Device {
+        var failNextDecode = false
+        override suspend fun capture() = Capture(reaction(), reaction())
+        override suspend fun reaction() = ByteArrayOutputStream().apply {
+            ImageIO.write(BufferedImage(5, 6, BufferedImage.TYPE_INT_RGB), "jpeg", this)
+        }.toByteArray()
+
+        override suspend fun decode(jpeg: ByteArray, maxDimension: Int): ImageBitmap {
+            if (failNextDecode) {
+                failNextDecode = false
+                error("Temporary image failure")
+            }
+            return decodePreview(jpeg, maxDimension)
+        }
+
+        override fun schedule(prompts: List<Prompt>) = Unit
+    }
+
+    @Test
+    fun reviewAnInvitationAfterReconnectingOnASmallScreen() {
+        var requests = 0
+        val engine = MockEngine { request ->
+            check(request.url.host == "home.test" && request.url.encodedPath == "/api/v1/server")
+            if (++requests == 1) respond("", HttpStatusCode.ServiceUnavailable)
+            else respond("""{"registration":"invite"}""")
+        }
+        val client = ByosClient(engine)
+        try {
+            ui.setContent {
+                Box(Modifier.size(320.dp, 540.dp)) {
+                    ByosApp(client, camera, "https://home.test/join#code", foreground = false, darkTheme = true)
+                }
+            }
+            ui.onNodeWithText("Review invitation").performScrollTo().performClick()
+            waitFor("Server unavailable. Try again.")
+            ui.onNodeWithText("Review invitation").performScrollTo().performClick()
+            waitFor("Back to sign in")
+            ui.onNodeWithText("code").performScrollTo().assertIsDisplayed()
+            ui.onNode(hasSetTextAction() and hasText("Username")).performScrollTo().performTextInput("alice")
+            val password = ui.onNode(hasSetTextAction() and hasText("Password"))
+            password.performScrollTo().performTextInput("short")
+            ui.onNodeWithText("Register").assertIsNotEnabled()
+            password.performTextReplacement("sixteen letters!")
+            ui.onNodeWithText("Register").performScrollTo().assertIsDisplayed().assertIsEnabled()
+        } finally {
+            client.close()
+            engine.close()
+        }
+    }
+
     @Test
     fun shareAndRemoveACapture() {
         val engine = OkHttp.create()
         val client = ByosClient(engine)
         val server = requireNotNull(System.getenv("BYOS_TEST_SERVER"))
         val password = requireNotNull(System.getenv("BYOS_TEST_PASSWORD"))
-        val camera = object : Device {
-            var failNextDecode = false
-            override suspend fun capture() = Capture(reaction(), reaction())
-            override suspend fun reaction() = ByteArrayOutputStream().apply {
-                ImageIO.write(BufferedImage(5, 6, BufferedImage.TYPE_INT_RGB), "jpeg", this)
-            }.toByteArray()
-
-            override suspend fun decode(jpeg: ByteArray, maxDimension: Int): ImageBitmap {
-                if (failNextDecode) {
-                    failNextDecode = false
-                    error("Temporary image failure")
-                }
-                return decodePreview(jpeg, maxDimension)
-            }
-
-            override fun schedule(prompts: List<Prompt>) = Unit
-        }
         try {
             val address = mutableStateOf("https://old.test")
             ui.setContent {

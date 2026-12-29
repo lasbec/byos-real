@@ -6,6 +6,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -23,6 +24,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,15 +39,32 @@ fun ByosApp(
     device: Device,
     initialAddress: String = "",
     foreground: Boolean = true,
+    darkTheme: Boolean = isSystemInDarkTheme(),
     backHandler: @Composable (() -> Unit) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val model = remember(client, device) { Community(client, device, scope) }
-    val dark = isSystemInDarkTheme()
-    val colors = if (dark) {
-        darkColorScheme(primary = Color(0xffb3c5ff), background = Color(0xff111624), surface = Color(0xff111624))
+    val colors = if (darkTheme) {
+        darkColorScheme(
+            primary = Color(0xffb3c5ff),
+            onPrimary = Color(0xff0a276e),
+            primaryContainer = Color(0xff253c77),
+            onPrimaryContainer = Color(0xffe0e7ff),
+            background = Color(0xff111624),
+            surface = Color(0xff111624),
+            surfaceContainer = Color(0xff1a2235),
+            surfaceVariant = Color(0xff27324a),
+        )
     } else {
-        lightColorScheme(primary = blue, background = Color(0xfffafbff), surface = Color(0xfffafbff))
+        lightColorScheme(
+            primary = blue,
+            primaryContainer = Color(0xffe2e9ff),
+            onPrimaryContainer = Color(0xff15327e),
+            background = Color(0xfffafbff),
+            surface = Color(0xfffafbff),
+            surfaceContainer = Color(0xffedf1fc),
+            surfaceVariant = Color(0xffe2e8f5),
+        )
     }
     MaterialTheme(colorScheme = colors) {
         Scaffold(
@@ -103,7 +122,7 @@ fun ByosApp(
                     val saved = model.saved
                     if (saved != null) {
                         LaunchedEffect(saved) { model.resume() }
-                        Column(Modifier.align(Alignment.Center).padding(24.dp)) {
+                        Column(Modifier.align(Alignment.Center).verticalScroll(rememberScrollState()).padding(24.dp)) {
                             Text(saved.username, style = MaterialTheme.typography.headlineSmall)
                             Text(saved.address)
                             if (!model.busy) {
@@ -198,6 +217,7 @@ private fun SignIn(model: Community, initialAddress: String) {
             Modifier.fillMaxWidth(),
             label = { Text("Server URL or invitation link") },
             placeholder = { Text("https://photos.example.org") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             singleLine = true,
             enabled = !model.busy,
         )
@@ -207,6 +227,7 @@ private fun SignIn(model: Community, initialAddress: String) {
                     model.launch {
                         val scanned = model.device.scan() ?: return@launch
                         address = scanned
+                        name = ""
                         password = ""
                         invitation = ""
                         policy = null
@@ -225,9 +246,10 @@ private fun SignIn(model: Community, initialAddress: String) {
                 onClick = {
                     model.launch {
                         val link = Invitation.parse(address)
+                        val registration = model.client.serverInfo(link.server).registration
                         address = link.server
                         invitation = link.code
-                        policy = model.client.serverInfo(address).registration
+                        policy = registration
                         info = "Confirm the server above before sharing your photos."
                     }
                 },
@@ -239,7 +261,8 @@ private fun SignIn(model: Community, initialAddress: String) {
             Text("Ask your server administrator to create your account.")
         } else {
             val validName = usernamePattern.matches(name)
-            val validPassword = if (policy == null) password.isNotEmpty() else password.encodeToByteArray().size in 12..72
+            val passwordBytes = password.encodeToByteArray().size
+            val validPassword = if (policy == null) password.isNotEmpty() else passwordBytes in 12..72
             OutlinedTextField(name, { name = it.trim() }, Modifier.fillMaxWidth(),
                 label = { Text("Username") }, singleLine = true, enabled = !model.busy,
                 isError = name.isNotEmpty() && !validName)
@@ -248,13 +271,14 @@ private fun SignIn(model: Community, initialAddress: String) {
             }
             OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(),
                 label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 singleLine = true, enabled = !model.busy)
             if (policy == "invite") {
                 OutlinedTextField(invitation, { invitation = it.trim() }, Modifier.fillMaxWidth(),
                     label = { Text("Invitation code") }, singleLine = true)
             }
             if (policy != null) {
-                Text("Password length is ${password.encodeToByteArray().size} bytes. Use 12 to 72 bytes.",
+                Text("Password · $passwordBytes bytes (12–72 required)",
                     style = MaterialTheme.typography.bodySmall)
             }
             Button(
@@ -271,7 +295,7 @@ private fun SignIn(model: Community, initialAddress: String) {
                         }
                     }
                 },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 enabled = !model.busy && address.isNotBlank() && validName && validPassword &&
                     (policy != "invite" || invitation.isNotBlank()),
             ) { Text(if (policy == null) "Sign in" else "Register", fontWeight = FontWeight.Bold) }
