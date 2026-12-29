@@ -3,7 +3,6 @@ package byosreal
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -17,7 +16,6 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.jetbrains.skia.Image
 
 private class PreviewDevice(private val frame: Frame) : Device {
     private suspend fun choose(title: String): ByteArray? {
@@ -51,7 +49,7 @@ private class PreviewDevice(private val frame: Frame) : Device {
     override suspend fun reaction() = choose("Reaction JPEG")
 
     override suspend fun decode(jpeg: ByteArray, maxDimension: Int): ImageBitmap = withContext(Dispatchers.Default) {
-        Image.makeFromEncoded(jpeg).toComposeImageBitmap()
+        decodePreview(jpeg, maxDimension)
     }
 
     override fun schedule(prompts: List<Prompt>) = Unit

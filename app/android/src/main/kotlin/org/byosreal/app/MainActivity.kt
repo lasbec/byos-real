@@ -161,7 +161,7 @@ class MainActivity : ComponentActivity(), Device {
     override suspend fun reaction() = takePhotos(true)?.front
 
     override suspend fun decode(jpeg: ByteArray, maxDimension: Int): ImageBitmap = withContext(Dispatchers.Default) {
-        reducedBitmap(jpeg).asImageBitmap()
+        reducedBitmap(jpeg, maxDimension).asImageBitmap()
     }
 
     override fun schedule(prompts: List<Prompt>) {
@@ -176,13 +176,13 @@ class MainActivity : ComponentActivity(), Device {
     }
 }
 
-internal fun reducedBitmap(jpeg: ByteArray): android.graphics.Bitmap {
+internal fun reducedBitmap(jpeg: ByteArray, maxDimension: Int = 2048): android.graphics.Bitmap {
     val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, options)
     require(options.outWidth > 0 && options.outHeight > 0)
     options.inJustDecodeBounds = false
     options.inSampleSize = 1
-    while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > 2048) {
+    while (maxOf(options.outWidth, options.outHeight) > maxDimension * options.inSampleSize) {
         options.inSampleSize *= 2
     }
     return requireNotNull(BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, options))

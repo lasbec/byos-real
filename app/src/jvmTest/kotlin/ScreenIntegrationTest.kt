@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
@@ -13,7 +12,6 @@ import io.ktor.client.engine.okhttp.OkHttp
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
-import org.jetbrains.skia.Image
 import org.junit.Rule
 import org.junit.Test
 
@@ -38,7 +36,7 @@ class ScreenIntegrationTest {
                     failNextDecode = false
                     error("Temporary image failure")
                 }
-                return Image.makeFromEncoded(jpeg).toComposeImageBitmap()
+                return decodePreview(jpeg, maxDimension)
             }
 
             override fun schedule(prompts: List<Prompt>) = Unit
