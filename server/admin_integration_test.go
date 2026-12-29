@@ -142,3 +142,40 @@ func TestAdminModeratesIndividualReplies(t *testing.T) {
 		t.Fatal("post removed with reply")
 	}
 }
+
+func TestAdminExcuses(t *testing.T) {
+	s := &server{db: testDatabase(t), media: t.TempDir(), now: time.Now}
+	ctx := t.Context()
+	if err := s.initializeSettings(ctx); err != nil {
+		t.Fatal(err)
+	}
+	_, err := s.db.Exec(ctx, `
+ INSERT INTO members(name,password_hash) VALUES ('alice','unused');
+ INSERT INTO prompts VALUES ('1970-01-01',10,130);
+ INSERT INTO posts(author,prompt,late,title,excuse) VALUES ('alice',10,true,'An evening','Late bus');
+ INSERT INTO excuses(body) VALUES ('Late bus');`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var id, post string
+	if err := s.db.QueryRow(ctx, "SELECT excuses.id::text, posts.id::text FROM excuses, posts").Scan(&id, &post); err != nil {
+		t.Fatal(err)
+	}
+	visit := adminBrowser(t, s)
+	const path = "/admin?view=moderation"
+	form := url.Values{"action": {"edit-excuse"}, "id": {id}, "body": {strings.Repeat("x", 37)}}
+	visit(path, form, 400)
+	form.Set("body", "Train delay")
+	visit(path, form, 303)
+	if html := visit(path, nil, 200); !strings.Contains(html, "Train delay") || !strings.Contains(html, "Late bus") || !strings.Contains(html, "An evening") {
+		t.Fatal("missing post or catalog entry")
+	}
+	visit(path, url.Values{"action": {"delete-excuse"}, "id": {id}}, 303)
+	if html := visit(path, nil, 200); strings.Contains(html, "Train delay") || !strings.Contains(html, "Late bus") {
+		t.Fatal("catalog deletion changed published text")
+	}
+	visit(path, url.Values{"action": {"clear-excuse"}, "id": {post}}, 303)
+	if html := visit(path, nil, 200); strings.Contains(html, "Late bus") || !strings.Contains(html, "An evening") {
+		t.Fatal("removing published excuse should preserve post")
+	}
+}

@@ -102,11 +102,14 @@
         <tr>
           <td>{{.Author}}<small>{{.Day}}{{if .Late}} · Late{{end}}</small></td>
           <td>
+            {{if .Title}}<strong>{{.Title}}</strong><br>{{end}}
+            {{if .Excuse}}<p>{{.Excuse}}</p>{{end}}
             <a href="/admin/photos/{{.ID}}/front" target="_blank" rel="noopener">Front photo</a> ·
             <a href="/admin/photos/{{.ID}}/rear" target="_blank" rel="noopener">Rear photo</a>
           </td>
           <td>
-            <form method="post" hx-boost="true">
+            <form method="post" hx-boost="true" class="buttons">
+              {{if .Excuse}}<button class="quiet" name="action" value="clear-excuse">Remove excuse</button>{{end}}
               <input type="hidden" name="id" value="{{.ID}}">
               <button class="quiet danger" name="action" value="delete"
                 hx-confirm="Permanently remove both photos?">Delete post</button>
@@ -147,6 +150,20 @@
       {{template "pages" .Replies}}
     </section>
   </div>
+  <section id="excuses">
+    <h2>Excuse catalog</h2>
+    <p>Changes apply to future posts. Removing an excuse clears recent and pending selections.</p>
+    {{range .Excuses.Items}}
+    <form method="post" class="row" hx-boost="true">
+      <input type="hidden" name="id" value="{{.ID}}">
+      <label><input name="body" aria-label="Excuse" required value="{{.Body}}"></label>
+      <button name="action" value="edit-excuse">Save</button>
+      <button class="quiet danger" name="action" value="delete-excuse" formnovalidate
+        hx-confirm="Remove this excuse from the catalog?">Remove</button>
+    </form>
+    {{else}}<p>No excuses yet.</p>{{end}}
+    {{template "pages" .Excuses}}
+  </section>
   {{else}}
   <div class="metrics">
     <span>Members<strong>{{.MemberCount}}</strong></span>

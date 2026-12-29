@@ -14,10 +14,13 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/skip2/go-qrcode"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -202,9 +205,10 @@ type communitySettings struct {
 	Start, End, Window, Retention int
 }
 type moderatedPost struct {
-	ID, Author, Day string
-	Late            bool
+	ID, Author, Day, Title, Excuse string
+	Late                           bool
 }
+type catalogRow struct{ ID, Body string }
 type moderatedReply struct {
 	ID, Author, Recipient, Text, Sent string
 }
@@ -219,6 +223,7 @@ type adminPage struct {
 	MemberCount int
 	Search      string
 	Posts       adminList[moderatedPost]
+	Excuses     adminList[catalogRow]
 	Replies     adminList[moderatedReply]
 	Count       int
 	Storage     string
@@ -261,8 +266,13 @@ func (s *server) renderAdmin(w http.ResponseWriter, r *http.Request) error {
 		}
 	case "moderation":
 		page.Posts, err = adminRows[moderatedPost](ctx, s.db, filters, "posts", `
- SELECT id::text,author,day::text,late FROM posts JOIN prompts ON start_at=prompt WHERE strpos(lower(author), lower($1))>0
+ SELECT id::text,author,day::text,title,excuse,late FROM posts JOIN prompts ON start_at=prompt WHERE strpos(lower(author), lower($1))>0
  ORDER BY prompt DESC,author LIMIT $2 OFFSET $3`)
+		if err != nil {
+			return err
+		}
+		page.Excuses, err = adminRows[catalogRow](ctx, s.db, filters, "excuses", `
+ SELECT id::text,body FROM excuses WHERE $1::text IS NOT NULL ORDER BY body LIMIT $2 OFFSET $3`)
 		if err != nil {
 			return err
 		}
@@ -362,6 +372,28 @@ func (s *server) changeCommunity(r *http.Request, action string) error {
 		}
 		_, err = s.db.Exec(ctx, `WITH changed AS (UPDATE members SET password_hash=$2 WHERE name=$1 RETURNING name)
   DELETE FROM sessions USING changed WHERE member=changed.name`, name, string(hash))
+		return err
+	case "clear-excuse", "delete-excuse", "edit-excuse":
+		query := "UPDATE posts SET excuse='' WHERE id::text=$1"
+		args := []any{form.Get("id")}
+		switch action {
+		case "delete-excuse":
+			query = "DELETE FROM excuses WHERE id::text=$1"
+		case "edit-excuse":
+			body := strings.TrimSpace(form.Get("body"))
+			if body == "" || !utf8.ValidString(body) || utf8.RuneCountInString(body) > 36 || strings.ContainsAny(body, "\x00\r\n") {
+				return status(400)
+			}
+			query = "UPDATE excuses SET body=$2 WHERE id::text=$1"
+			args = append(args, body)
+		}
+		tag, err := s.db.Exec(ctx, query, args...)
+		if pg, ok := errors.AsType[*pgconn.PgError](err); ok && pg.Code == "23505" {
+			return status(409)
+		}
+		if err == nil && tag.RowsAffected() == 0 {
+			return status(404)
+		}
 		return err
 	case "delete", "delete-reply":
 		query := "DELETE FROM posts WHERE id::text=$1"
