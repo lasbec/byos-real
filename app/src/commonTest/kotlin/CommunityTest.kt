@@ -90,6 +90,55 @@ class CommunityTest {
     }
 
     @Test
+    fun manualRefreshReplacesMemoriesWhilePollingKeepsEarlierPages() = runTest {
+        var retained = 31
+        val engine = MockEngine { request ->
+            when (request.url.segments.last()) {
+                "session" -> respond("""{"token":"test"}""")
+                "updates" -> respond(
+                    """{"current":{"start":100,"deadline":220},"upcoming":[],"unlocked":false,"posts":[]}""",
+                )
+                "memories" -> {
+                    val before = request.url.parameters["before"]?.toInt() ?: 32
+                    val page = (minOf(before - 1, retained) downTo 1).take(30)
+                    respond(page.joinToString(",", "[", "]") { n ->
+                        """{"start":$n,"post":{"id":"$n","author":"alice","late":false}}"""
+                    })
+                }
+                else -> error("Unexpected request")
+            }
+        }
+        val device = object : Device {
+            override suspend fun capture(): Capture? = null
+            override suspend fun reaction(): ByteArray? = null
+            override suspend fun decode(jpeg: ByteArray, maxDimension: Int): ImageBitmap = error("No photos")
+            override fun schedule(prompts: List<Prompt>) = Unit
+        }
+        suspend fun finish() = coroutineContext.job.children.toList().joinAll()
+        ByosClient(engine).use { client ->
+            val community = Community(client, device, this)
+            community.signIn("https://home.test", "alice", "password")
+            finish()
+            community.switchTo(Tab.Memories)
+            finish()
+            assertEquals(30, community.memories.size)
+            assertTrue(community.more)
+            community.loadMore()
+            finish()
+            community.poll()
+            finish()
+            assertEquals(31, community.memories.size)
+            assertFalse(community.more)
+            retained = 0
+            community.refresh()
+            finish()
+            assertTrue(community.memories.isEmpty())
+            assertFalse(community.more)
+        }
+        engine.close()
+    }
+
+    @Test
     fun failedSubmissionsKeepDraftsUntilSuccessOrSessionLoss() = runTest {
         val id = "12345678-1234-1234-1234-123456789012"
         var offline = true

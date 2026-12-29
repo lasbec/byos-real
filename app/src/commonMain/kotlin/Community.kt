@@ -122,13 +122,15 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
 
     fun refresh() = launch { refreshContent() }
 
-    private suspend fun refreshContent() {
+    fun poll() = launch { refreshContent(polling = true) }
+
+    private suspend fun refreshContent(polling: Boolean = false) {
         refreshing = true
         applyUpdates(client.refresh())
         when (tab) {
             Tab.Profile -> profile = client.profile(username)
             Tab.Friends -> friends = client.friends()
-            Tab.Memories -> if (memories.isEmpty()) loadPage(null)
+            Tab.Memories -> if (!polling || memories.size <= 30) loadPage(null)
             else -> selected?.let { replies = client.replies(it.id) }
         }
         refreshFailed = false
@@ -138,7 +140,10 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         if (busy) return
         closePost()
         tab = next
-        if (next == Tab.Memories) memories = emptyList()
+        if (next == Tab.Memories) {
+            memories = emptyList()
+            more = false
+        }
         refresh()
     }
 
@@ -160,7 +165,9 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         memories = if (before == null) page else memories + page
     }
 
-    fun loadMore() = launch { loadPage(memories.lastOrNull()?.start) }
+    fun loadMore() = launch {
+        if (more) loadPage(memories.lastOrNull()?.start)
+    }
 
     fun capture() = launch { device.capture()?.let { draft = it } }
 

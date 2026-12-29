@@ -138,7 +138,7 @@ fun ByosApp(
                                 model.refresh()
                                 while (true) {
                                     delay(30_000)
-                                    model.refresh()
+                                    model.poll()
                                 }
                             }
                         }
