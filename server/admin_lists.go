@@ -23,7 +23,7 @@ func adminFilters(query url.Values) url.Values {
 	if search := strings.TrimSpace(query.Get("q")); search != "" && len(search) <= 160 {
 		filters.Set("q", search)
 	}
-	for _, key := range []string{"members", "posts", "replies"} {
+	for _, key := range []string{"members", "posts", "replies", "invitations"} {
 		n, err := strconv.ParseUint(query.Get(key), 10, 24)
 		if err == nil && n > 1 {
 			filters.Set(key, strconv.FormatUint(n, 10))

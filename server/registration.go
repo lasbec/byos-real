@@ -35,11 +35,19 @@ func (s *server) register(w http.ResponseWriter, r *http.Request, _ string) erro
 		}
 		switch policy {
 		case "invite":
-			tag, err := tx.Exec(ctx, "DELETE FROM invitations WHERE code=$1 AND expires>now()", input.Invitation)
+			tag, err := tx.Exec(ctx, `UPDATE invitations SET uses=uses+1
+ WHERE code=$1 AND NOT revoked AND (expires IS NULL OR expires>clock_timestamp())
+ AND (max_uses=0 OR uses<max_uses)`, input.Invitation)
 			if err != nil {
 				return err
 			}
 			if tag.RowsAffected() != 1 {
+				var reason string
+				if err := tx.QueryRow(ctx, `SELECT coalesce((SELECT status FROM invitation_details
+ WHERE code=$1),'invalid')`, input.Invitation).Scan(&reason); err != nil {
+					return err
+				}
+				w.Header().Set("Invitation-Status", reason)
 				return status(403)
 			}
 		case "approval":

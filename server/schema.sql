@@ -22,8 +22,20 @@ CREATE TABLE IF NOT EXISTS members (
 
 CREATE TABLE IF NOT EXISTS invitations (
     code text PRIMARY KEY,
-    expires timestamptz NOT NULL DEFAULT now() + interval '7 days'
+    created timestamptz NOT NULL DEFAULT now(),
+    expires timestamptz DEFAULT now() + interval '168 hours',
+    revoked boolean NOT NULL DEFAULT false,
+    max_uses integer NOT NULL DEFAULT 1 CHECK (max_uses >= 0),
+    uses bigint NOT NULL DEFAULT 0 CHECK (uses >= 0 AND (max_uses = 0 OR uses <= max_uses))
 );
+
+CREATE OR REPLACE VIEW invitation_details AS
+    SELECT *, coalesce(floor(extract(epoch FROM expires))::bigint, 0) AS expires_at,
+        CASE WHEN revoked THEN 'revoked'
+             WHEN expires <= clock_timestamp() THEN 'expired'
+             WHEN max_uses > 0 AND uses >= max_uses THEN 'exhausted'
+             ELSE 'active' END AS status
+    FROM invitations;
 
 CREATE TABLE IF NOT EXISTS sessions (
     digest bytea PRIMARY KEY,

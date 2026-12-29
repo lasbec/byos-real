@@ -42,12 +42,17 @@ paths:
                 displayName: {type: string, maxLength: 60}
                 bio: {type: string, maxLength: 300}
                 firstCamera: {type: string, enum: [front, rear], default: front}
-                invitation: {type: string, description: Single-use code required on invite-only servers}
+                invitation: {type: string, description: Code required only in invite mode}
       responses:
         '201': {description: Account created. Sign in separately.}
         '202': {description: Awaiting administrator approval}
         '400': {$ref: '#/components/responses/Invalid'}
-        '403': {description: Closed registration or invalid invitation}
+        '403':
+          description: Closed registration or rejected invitation
+          headers:
+            Invitation-Status:
+              description: Reason when a code is rejected
+              schema: {type: string, enum: [invalid, expired, exhausted, revoked]}
         '409': {description: Username unavailable}
         default: {$ref: '#/components/responses/Failure'}
   /session:

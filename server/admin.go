@@ -33,7 +33,7 @@ func inviteQR(host, code string) (template.URL, error) {
 	return template.URL("data:image/png;base64," + base64.StdEncoding.EncodeToString(png)), nil
 }
 
-var dashboard = template.Must(template.New("index.html").Funcs(template.FuncMap{"inviteQR": inviteQR}).ParseFS(assets, "admin/index.html"))
+var dashboard = template.Must(template.New("index.html").Funcs(template.FuncMap{"inviteQR": inviteQR}).ParseFS(assets, "admin/index.html", "admin/invitations.html"))
 
 type adminSession struct {
 	mu     sync.Mutex
@@ -202,7 +202,7 @@ type moderatedReply struct {
 type adminPage struct {
 	SignedIn    bool
 	Host        string
-	Invitations []string
+	Invitations adminList[invitation]
 	Pending     []string
 	Error       string
 	Members     adminList[adminMember]
@@ -234,11 +234,7 @@ func (s *server) renderAdmin(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	invites, err := s.db.Query(ctx, "SELECT code FROM invitations WHERE expires>now() ORDER BY expires DESC")
-	if err != nil {
-		return err
-	}
-	page.Invitations, err = pgx.CollectRows(invites, pgx.RowTo[string])
+	page.Invitations, err = s.adminInvitations(ctx, filters)
 	if err != nil {
 		return err
 	}
@@ -307,10 +303,13 @@ func (s *server) changeCommunity(r *http.Request, action string) error {
 	name := form.Get("name")
 	switch action {
 	case "invite":
-		_, err := s.db.Exec(ctx, "INSERT INTO invitations(code) VALUES ($1)", rand.Text())
-		return err
+		options, err := inviteLimits(form)
+		if err != nil {
+			return err
+		}
+		return s.newInvitation(ctx, options)
 	case "revoke":
-		_, err := s.db.Exec(ctx, "DELETE FROM invitations WHERE code=$1", form.Get("code"))
+		_, err := s.db.Exec(ctx, "UPDATE invitations SET revoked=true WHERE code=$1", form.Get("code"))
 		return err
 	case "accept":
 		_, err := s.db.Exec(ctx, "UPDATE members SET pending=false WHERE name=$1 AND pending", name)

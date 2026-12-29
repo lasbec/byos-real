@@ -1,0 +1,33 @@
+{{define "invitations"}}
+<section id="invitations">
+  <h2>Invitations</h2>
+  {{if eq .Settings.Registration "invite"}}
+  <form class="stack" method="post">
+    <div class="buttons">
+      <label>Valid for (days)<input name="days" type="number" min="0" max="36500" value="7" required></label>
+      <label>Registrations<input name="maxUses" type="number" min="0" max="2147483647" value="1" required></label>
+    </div>
+    <small>Enter zero for either limit to make it unlimited.</small>
+    <button name="action" value="invite">New invitation</button>
+  </form>
+  {{else}}<p>Links work only when registration is set to Invitation only.</p>{{end}}
+  {{range .Invitations.Items}}
+  <article>
+    <strong>{{.Status}}</strong> · {{.Uses}} registered · {{.Remaining}} remaining
+    <small>Expires · {{.Expiry}}</small>
+    {{if eq .Status "active"}}
+    <form class="row" method="post">
+      <input type="hidden" name="code" value="{{.Code}}">
+      <label>Invitation link<input readonly value="https://{{$.Host}}/join#{{.Code}}"></label>
+      <button class="quiet" name="action" value="revoke">Revoke</button>
+    </form>
+    <details>
+      <summary>Show QR code</summary>
+      <img width="256" height="256" alt="Invitation QR code" src="{{inviteQR $.Host .Code}}">
+    </details>
+    {{else}}<small>{{.Code}}</small>{{end}}
+  </article>
+  {{else}}<p>No invitations yet.</p>{{end}}
+  {{template "pages" .Invitations}}
+</section>
+{{end}}

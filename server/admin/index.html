@@ -74,22 +74,8 @@
           </div>
         </form>
         {{end}}
-        {{if eq .Settings.Registration "invite"}}
-        <p>Each invitation works once and expires in seven days.</p>
-        <form class="stack" method="post"><button name="action" value="invite">New invitation</button></form>
-        {{else}}<p>New accounts follow the registration policy in server settings.</p>{{end}}
-        {{range .Invitations}}
-        <form class="row" method="post">
-          <input type="hidden" name="code" value="{{.}}">
-          <label>Invitation link<input readonly value="https://{{$.Host}}/join#{{.}}"></label>
-          <button class="quiet" name="action" value="revoke">Revoke</button>
-        </form>
-        <details>
-          <summary>Show QR code</summary>
-          <img width="256" height="256" alt="Invitation QR code" src="{{inviteQR $.Host .}}">
-        </details>
-        {{end}}
       </section>
+      {{template "invitations" .}}
       <section id="posts">
         <h2>Recent photos</h2>
         <p>Deleting a post removes both photos permanently.</p>
