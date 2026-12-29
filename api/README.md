@@ -26,4 +26,4 @@ Comments and reactions are visible only while both the parent and the responder'
 in the current feed. Removing either post deletes the reply. A nonblank comment has up to 1000 Unicode
 characters. Photo reactions use the same JPEG limits and metadata stripping as daily photos.
 
-Validate from this directory with `npx --yes @redocly/cli@2 lint --extends=minimal openapi.yaml`.
+Validate from this directory with `npx --yes @redocly/cli@2.99.0 lint --extends=minimal openapi.yaml`.

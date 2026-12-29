@@ -11,8 +11,16 @@ backend, and developers can implement the public interface independently.
 | [Mobile app](app/README.md) | Connects to a compatible server configured by the user. |
 
 The first working flow covers local sign-in, daily schedules, private photo uploads and feed access.
-Run the [client integration test](app/README.md) to exercise the API over HTTPS with two accounts.
+Run the [client integration test](app/README.md) to exercise the API and Compose screens over HTTPS.
 The [Android project](app/README.md) shares the preview UI.
 Manage the community through the [server dashboard](server/README.md).
 
 See [Repository Guidelines](AGENTS.md) for contribution guidance.
+
+## Verification
+
+Run `make test` frequently for Go and Kotlin unit tests. The command enforces a three-minute wall-clock limit.
+Run `make test-extended` sparingly for major changes or releases. It validates OpenAPI, runs Go vet, exercises
+PostgreSQL and checks the Kotlin client and Compose UI against a temporary HTTPS server. The 15-minute limit
+includes setup. Both commands use GNU Make and GNU timeout. The extended suite additionally needs Node.js with
+npx and the prerequisites in [app/README.md](app/README.md). It requires no emulator or real photos.

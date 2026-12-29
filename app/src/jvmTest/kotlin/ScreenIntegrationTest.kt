@@ -40,7 +40,7 @@ class ScreenIntegrationTest {
             ui.setContent {
                 Box(Modifier.size(414.dp, 840.dp)) { ByosApp(client, camera, server, foreground = false) }
             }
-            ui.onNode(hasSetTextAction() and hasText("Username")).performTextInput("alice")
+            ui.onNode(hasSetTextAction() and hasText("Username")).performTextInput("screen")
             ui.onNode(hasSetTextAction() and hasText("Password")).performTextInput(password)
             ui.onNode(hasClickAction() and hasText("Sign in")).performClick()
             waitFor("Take photos")

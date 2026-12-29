@@ -12,6 +12,8 @@ cleanup() {
     rm -rf "$work"
 }
 trap cleanup EXIT
+trap 'exit 1' INT TERM
+unset ADMIN_TOKEN START_HOUR END_HOUR WINDOW_SECONDS TIMEZONE
 
 password=$(openssl rand -hex 24)
 db=$(docker run --rm --detach -p 127.0.0.1::5432 -e POSTGRES_PASSWORD="$password" postgres:18-alpine)
@@ -30,8 +32,11 @@ for try in {1..30}; do
     if docker exec "$db" pg_isready -h 127.0.0.1 -U postgres >/dev/null; then break; fi
     sleep 1
 done
-for name in alice bob; do "$work/byosreal" create-user "$name" <<< "$password"; done
+if [[ ${1:-} == --with-server-tests ]]; then
+    (cd ../server && go test -count=1 -tags integration ./...)
+fi
+for name in alice bob screen; do "$work/byosreal" create-user "$name" <<< "$password"; done
 "$work/byosreal" &
 pid=$!
-curl --retry 5 --retry-connrefused --silent --show-error --cacert "$TLS_CERT" "$BYOS_TEST_SERVER/api/v1/updates"
+curl --retry 5 --retry-connrefused --fail --silent --cacert "$TLS_CERT" "$BYOS_TEST_SERVER/api/v1/server" >/dev/null
 gradle jvmTest
