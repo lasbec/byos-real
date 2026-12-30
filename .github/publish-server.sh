@@ -3,7 +3,6 @@ set -euo pipefail
 
 image="ghcr.io/${GITHUB_REPOSITORY,,}"
 version="run-$GITHUB_RUN_NUMBER"
-anonymous=$(mktemp -d)
 
 inspect_version() {
   local manifest
@@ -32,10 +31,8 @@ if (( published == 0 )); then
   published=$(inspect_version "$version")
 fi
 [[ "$published" == "$GITHUB_RUN_NUMBER" ]]
-docker --config "$anonymous" pull "$image:$version"
 
 latest=$(inspect_version latest)
 if (( latest < GITHUB_RUN_NUMBER )); then
   docker buildx imagetools create --tag "$image:latest" "$image:$version"
 fi
-docker --config "$anonymous" pull "$image:latest"

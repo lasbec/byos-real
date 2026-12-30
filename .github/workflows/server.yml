@@ -29,5 +29,5 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      - name: Publish both architectures and check anonymous downloads
+      - name: Publish both architectures
         run: bash .github/publish-server.sh

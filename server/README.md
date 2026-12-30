@@ -102,20 +102,20 @@ and offers to open the invitation directly in ByosReal for Android.
 
 ## Server images
 
-Pull the [latest image](https://github.com/lasbec/byos-real/pkgs/container/byos-real) without signing in
-or replace `latest` with a `run-N` tag from the
+Pull the [latest image](https://github.com/lasbec/byos-real/pkgs/container/byos-real) or replace `latest`
+with a `run-N` tag from the
 [version history](https://github.com/lasbec/byos-real/pkgs/container/byos-real/versions).
-Each tag supports Linux AMD64 and ARM64.
+Each tag supports Linux AMD64 and ARM64. Sign in to `ghcr.io` with package read access if the package is private.
 
 ```sh
 docker pull ghcr.io/lasbec/byos-real:latest
 ```
 
 Maintainers can select **Publish server** in GitHub Actions and run it on `main`. The first push creates
-a private package by default. In [Package settings](https://github.com/lasbec/byos-real/pkgs/container/byos-real)
-select **Change visibility** and confirm **Public**. This is permanent. Retry the failed job.
-The workflow reuses the pinned image on retries and checks anonymous pulls. Only a higher run number
-advances `latest` after the pinned image passes. Reserve both tag formats for the workflow.
+a private package by default. To allow downloads without signing in, select **Change visibility** in
+[Package settings](https://github.com/lasbec/byos-real/pkgs/container/byos-real) and confirm **Public**.
+This is permanent. The workflow reuses the pinned image on retries and verifies both architectures in its
+manifest. After verification, only a higher run number advances `latest`. Reserve both tag formats for the workflow.
 
 ## Building both server architectures
 
