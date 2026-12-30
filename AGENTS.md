@@ -35,9 +35,6 @@ Prioritize consistency across the project. When a change needs a new concept, fi
 the project to use it. Complete the intended change after that groundwork. Finish both steps in the same task and
 never defer the remaining adoption to a TODO.
 
-ByosReal is unpublished. Change APIs and data formats freely when the design calls for it. Skip data migrations,
-backward-compatibility guarantees, and compatibility layers during this phase.
-
 ## Testing
 
 Keep tests with the component they exercise. Focus coverage on core user flows, the public API contract, and critical
