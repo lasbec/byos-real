@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,17 +80,30 @@ private fun AppContent(
                     windowInsets = WindowInsets(0),
                 ) {
                     Tab.entries.forEach { tab ->
+                        if (tab == Tab.Invite && !model.canInvite) return@forEach
                         val icon = when (tab) {
                             Tab.Today -> Icons.Rounded.PhotoCamera
                             Tab.Friends -> Icons.Rounded.People
+                            Tab.Invite -> Icons.Rounded.PersonAdd
                             Tab.Memories -> Icons.Rounded.Collections
                             Tab.Profile -> Icons.Rounded.Person
                         }
                         NavigationBarItem(
                             selected = model.tab == tab,
+                            modifier = Modifier.semantics {
+                                if (tab == Tab.Friends && model.incomingRequests > 0) {
+                                    stateDescription = "Incoming requests: ${model.incomingRequests}"
+                                }
+                            },
                             onClick = { model.switchTo(tab) },
                             enabled = !model.busy,
-                            icon = { Icon(icon, null) },
+                            icon = {
+                                if (tab == Tab.Friends && model.incomingRequests > 0) {
+                                    BadgedBox(badge = { Badge { Text(model.incomingRequests.toString()) } }) {
+                                        Icon(icon, null)
+                                    }
+                                } else Icon(icon, null)
+                            },
                             label = { Text(tab.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             colors = NavigationBarItemDefaults.colors(
                                 indicatorColor = colors.primary.copy(alpha = .14f),
@@ -142,6 +156,7 @@ private fun AppContent(
                 } else {
                     LaunchedEffect(foreground, model.server) {
                         if (foreground) {
+                            snapshotFlow { model.busy }.first { !it }
                             model.refresh()
                             while (true) {
                                 delay(30_000)

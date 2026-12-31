@@ -142,12 +142,17 @@ internal fun Home(model: Community, today: Updates) {
                             }
                         }
                         model.tab == Tab.Friends -> {
+                            val groups = model.friends.groupBy { it.state }
+                            items(groups["incoming"].orEmpty(), key = { it.username }) { FriendRow(model, it) }
+                            items(groups["outgoing"].orEmpty(), key = { it.username }) { FriendRow(model, it) }
                             item { AddFriend(model) }
-                            model.inviteAccess?.takeIf { it.right != "none" }?.let { access ->
+                            items(groups["friends"].orEmpty(), key = { it.username }) { FriendRow(model, it) }
+                        }
+                        model.tab == Tab.Invite -> {
+                            model.inviteAccess?.takeIf { model.canInvite }?.let { access ->
                                 item { InvitationForm(model, access) }
-                                items(access.links) { InvitationRow(model, it, access.enabled) }
+                                items(access.links, key = { it.id }) { InvitationRow(model, it, access.enabled) }
                             }
-                            items(model.friends, key = { it.username }) { FriendRow(model, it) }
                         }
                         else -> item {
                             Text(model.username, style = MaterialTheme.typography.headlineSmall)
@@ -342,31 +347,29 @@ private fun FriendRow(model: Community, link: Relationship) {
             confirmButton = { TextButton({ profile = null }) { Text("Close") } },
         )
     }
-    Column(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().clickable(enabled = link.state == "friends", onClickLabel = "View profile") {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).clickable(enabled = link.state == "friends", onClickLabel = "View profile") {
             model.launch { profile = model.client.profile(link.username) }
-        }.padding(vertical = 4.dp)) {
-            Text(link.username, fontWeight = FontWeight.Bold)
+        }.heightIn(min = 48.dp), verticalArrangement = Arrangement.Center) {
+            Text(link.username, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(when (link.state) {
                 "incoming" -> "Wants to be friends"
                 "outgoing" -> "Request sent"
                 else -> "Friends"
             }, style = MaterialTheme.typography.bodySmall)
         }
-        FlowRow(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.End) {
-            if (link.state == "incoming") {
-                TextButton({ model.friend(link.username, true) }, enabled = !model.busy) { Text("Accept") }
-            }
-            TextButton({ model.friend(link.username, false) }, enabled = !model.busy) {
-                Text(when (link.state) {
-                    "incoming" -> "Decline"
-                    "outgoing" -> "Cancel"
-                    else -> "Remove"
-                })
-            }
+        if (link.state == "incoming") {
+            TextButton({ model.friend(link.username, true) }, enabled = !model.busy) { Text("Accept") }
         }
-        HorizontalDivider()
+        TextButton({ model.friend(link.username, false) }, enabled = !model.busy) {
+            Text(when (link.state) {
+                "incoming" -> "Decline"
+                "outgoing" -> "Cancel"
+                else -> "Remove"
+            })
+        }
     }
+    HorizontalDivider()
 }
 
 @Composable

@@ -32,7 +32,7 @@ interface Device {
     fun schedule(prompts: List<Prompt>)
 }
 
-enum class Tab { Today, Friends, Memories, Profile }
+enum class Tab { Today, Friends, Invite, Memories, Profile }
 
 class Community(val client: ByosClient, val device: Device, private val scope: CoroutineScope) {
     var saved by mutableStateOf(client.savedSession())
@@ -49,6 +49,11 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         private set
     var friends by mutableStateOf(emptyList<Relationship>())
         private set
+    val incomingRequests get() = today?.incomingRequestCount ?: friends.count { it.state == "incoming" }
+    val canInvite get() = when (today?.invitationRight ?: inviteAccess?.right) {
+        "invitation", "extended" -> true
+        else -> false
+    }
     var matches by mutableStateOf<List<Person>?>(null)
         private set
     private var query by mutableStateOf("")
@@ -179,8 +184,13 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
 
     private fun applyUpdates(updates: Updates) {
         if (updates.current != today?.current || updates.unlocked) discard()
-        if (selected !in updates.posts) closePost()
+        selected?.let { open ->
+            val current = updates.posts.find { it.id == open.id }
+            if (current == null) closePost() else selected = current
+        }
         today = updates
+        if (updates.invitationRight != null && updates.invitationRight != inviteAccess?.right) inviteAccess = null
+        if (tab == Tab.Invite && !canInvite) tab = Tab.Friends
         device.schedule(updates.upcoming)
     }
 
@@ -190,15 +200,14 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
 
     private suspend fun refreshContent(polling: Boolean = false) {
         refreshing = true
-        applyUpdates(client.refresh())
+        val updates = client.refresh()
+        applyUpdates(updates)
+        if (tab == Tab.Invite || updates.invitationRight == null) refreshInvitations()
+        if (tab == Tab.Friends || updates.incomingRequestCount == null) friends = client.friends()
         when (tab) {
             Tab.Profile -> {
                 profile = client.profile(username)
                 refreshRealMojis()
-            }
-            Tab.Friends -> {
-                friends = client.friends()
-                inviteAccess = client.invitations()
             }
             Tab.Memories -> if (!polling || memories.size <= 30) loadPage(null)
             else -> selected?.let {
@@ -210,7 +219,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
     }
 
     fun switchTo(next: Tab) {
-        if (busy) return
+        if (busy || (next == Tab.Invite && !canInvite)) return
         closePost()
         tab = next
         if (next == Tab.Memories) {
@@ -227,14 +236,21 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         message = "Profile saved."
     }
 
+    private suspend fun refreshInvitations() {
+        val access = client.invitations()
+        inviteAccess = access
+        if (today?.invitationRight != null) today = today?.copy(invitationRight = access.right)
+        if (tab == Tab.Invite && !canInvite) tab = Tab.Friends
+    }
+
     fun createInvitation(days: Int, uses: Int, grant: String) = launch {
         client.createInvitation(days, uses, grant)
-        inviteAccess = client.invitations()
+        refreshInvitations()
     }
 
     fun revokeInvitation(link: InviteLink) = launch {
         client.revokeInvitation(link.id)
-        inviteAccess = client.invitations()
+        refreshInvitations()
     }
 
     val canSearch get() = !busy && friendName.trim().characters() >= 2

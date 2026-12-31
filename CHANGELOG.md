@@ -4,6 +4,7 @@
 
 ### App
 
+- Minor — Prioritize requests, count incoming requests and show Invite to eligible members.
 - Patch — Keep the posted excuse next to the Late label and capture time.
 - Minor — Give Today photos more room, scroll the header and shorten the navigation bar.
 - Minor — Confirm registration passwords and briefly reveal typed characters when enabled.

@@ -36,7 +36,7 @@ class CommunityTest {
                     "session" -> respond("""{"token":"test"}""")
                     "updates" -> respond(
                         """{"current":{"start":10,"deadline":130},"upcoming":[],"unlocked":false,
-                            "posts":[],"shareLocality":$sharing}""",
+                            "posts":[],"incomingRequestCount":0,"invitationRight":"none","shareLocality":$sharing}""",
                     )
                     "10" -> {
                         uploads++
@@ -90,7 +90,7 @@ class CommunityTest {
                 "session" -> respond("""{"token":"test"}""")
                 "updates" -> respond(
                     """{"current":{"start":$current,"deadline":130},"upcoming":[{"start":200,"deadline":320}],
-                        "unlocked":false,"posts":[]}""",
+                        "incomingRequestCount":0,"invitationRight":"none","unlocked":false,"posts":[]}""",
                 )
                 else -> error("Unexpected request")
             }
@@ -155,7 +155,8 @@ class CommunityTest {
             when (request.url.segments.last()) {
                 "session" -> respond("""{"token":"test"}""")
                 "updates" -> respond(
-                    """{"current":{"start":100,"deadline":220},"upcoming":[],"unlocked":false,"posts":[]}""",
+                    """{"current":{"start":100,"deadline":220},"upcoming":[],
+                        "incomingRequestCount":0,"invitationRight":"none","unlocked":false,"posts":[]}""",
                 )
                 "memories" -> {
                     val before = request.url.parameters["before"]?.toInt() ?: 32
@@ -208,7 +209,8 @@ class CommunityTest {
                 request.url.segments.last() == "session" -> respond("""{"token":"test"}""")
                 request.url.segments.last() == "updates" -> respond(
                     """{"current":{"start":10,"deadline":130},"upcoming":[],
-                        "unlocked":true,"posts":[{"id":"$id","author":"alice","late":false}]}""",
+                        "incomingRequestCount":0,"invitationRight":"none","unlocked":true,
+                        "posts":[{"id":"$id","author":"alice","late":false}]}""",
                 )
                 request.method == HttpMethod.Get -> respond("[]")
                 offline -> respond("", HttpStatusCode.ServiceUnavailable)
