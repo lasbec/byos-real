@@ -35,6 +35,8 @@ Prioritize consistency across the project. When a change needs a new concept, fi
 the project to use it. Complete the intended change after that groundwork. Finish both steps in the same task and
 never defer the remaining adoption to a TODO.
 
+Build new lists that can grow large with bounded fetching and rendering through pagination or incremental loading.
+
 ## Testing
 
 Keep tests with the component they exercise. Focus coverage on core user flows, the public API contract, and critical
