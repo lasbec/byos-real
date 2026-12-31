@@ -3,7 +3,6 @@ package main
 import (
 	"bufio"
 	"context"
-	_ "embed"
 	"log"
 	"net/http"
 	"os"
@@ -12,9 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
 )
-
-//go:embed schema.sql
-var schema string
 
 type server struct {
 	db      *pgxpool.Pool
@@ -44,11 +40,13 @@ func main() {
 	db, err := pgxpool.New(ctx, os.Getenv("DATABASE_URL"))
 	check(err)
 	defer db.Close()
-	_, err = db.Exec(ctx, schema)
-	check(err)
+	check(migrate(ctx, db, migrations))
+	if len(os.Args) == 2 && os.Args[1] == "migrate" {
+		return
+	}
 	if len(os.Args) > 1 {
 		if len(os.Args) != 3 || os.Args[1] != "create-user" || !username.MatchString(os.Args[2]) {
-			log.Fatal("usage: byosreal create-user NAME < password-file")
+			log.Fatal("usage: byosreal migrate | byosreal create-user NAME < password-file")
 		}
 		scanner := bufio.NewScanner(os.Stdin)
 		if !scanner.Scan() || len(scanner.Bytes()) < 12 {

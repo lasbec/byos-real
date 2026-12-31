@@ -22,6 +22,15 @@ import (
 
 func testDatabase(t testing.TB) *pgxpool.Pool {
 	t.Helper()
+	db := emptyDatabase(t)
+	if err := migrate(t.Context(), db, migrations); err != nil {
+		t.Fatal(err)
+	}
+	return db
+}
+
+func emptyDatabase(t testing.TB) *pgxpool.Pool {
+	t.Helper()
 	ctx := t.Context()
 	cfg, err := pgxpool.ParseConfig(os.Getenv("DATABASE_URL"))
 	if err != nil {
@@ -47,9 +56,6 @@ func testDatabase(t testing.TB) *pgxpool.Pool {
 		t.Fatal(err)
 	}
 	t.Cleanup(db.Close)
-	if _, err := db.Exec(ctx, schema); err != nil {
-		t.Fatal(err)
-	}
 	return db
 }
 

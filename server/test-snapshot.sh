@@ -7,7 +7,7 @@ work=$(mktemp -d)
 project=byos-test-$(openssl rand -hex 8)
 unset DB_PASSWORD ADMIN_TOKEN COMPOSE_FILE
 export LOCAL_PORT=0 COMPOSE_PROJECT_NAME=$project
-cp -r .dockerignore compose.yaml Dockerfile *.go go.mod go.sum admin schema.sql snapshot.sh "$work"
+cp -r .dockerignore compose.yaml Dockerfile *.go go.mod go.sum admin migrations snapshot.sh "$work"
 cd "$work"
 echo "DB_PASSWORD=$(openssl rand -hex 32)" > .env
 
