@@ -1,26 +1,31 @@
 @font-face {
-  font-family: Recia;
-  src: local("Recia Regular"), url("/admin/fonts/Recia-Regular.ttf");
+  font-family: "Noto Serif";
+  src: url("/admin/noto/NotoSerif-Regular.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
   font-display: swap;
 }
+
 @font-face {
-  font-family: Erode;
-  font-weight: 600;
-  src: local("Erode Semibold"), url("/admin/fonts/Erode-Semibold.ttf");
+  font-family: "Noto Serif";
+  src: url("/admin/noto/NotoSerif-BoldItalic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 700;
   font-display: swap;
 }
+
 :root {
   color-scheme: dark;
-  --canvas: #171b1a;
-  --surface: #242a28;
-  --text: #f4f5f0;
-  --muted: #a6b0aa;
-  --action: #91c6a4;
-  --contrast: #171b1a;
-  --rule: #a6b0aa47;
-  --border: #a6b0aa;
-  --butter: #f2d58a;
-  font: 16px/1.45 Recia, Georgia, serif;
+  --canvas: #1b1412;
+  --surface: #2b201c;
+  --text: #ffedd7;
+  --muted: #cdb9aa;
+  --action: #ffa45f;
+  --contrast: #1b1412;
+  --rule: #cdb9aa47;
+  --border: #cdb9aa;
+  --gold: #ffb63e;
+  font: 16px/1.45 "Noto Serif", Georgia, serif;
   font-synthesis: none;
   background: var(--canvas);
   color: var(--text);
@@ -29,19 +34,19 @@
 @media (prefers-color-scheme: light) {
   :root {
     color-scheme: light;
-    --canvas: #f4f5f0;
+    --canvas: #ffedd7;
     --surface: #fff;
-    --text: #171b1a;
-    --muted: #242a28;
-    --action: #356b4b;
-    --contrast: #f4f5f0;
-    --rule: #a6b0aa;
-    --border: #356b4b;
+    --text: #2a1b13;
+    --muted: #2b201c;
+    --action: #923515;
+    --contrast: #ffedd7;
+    --rule: #cdb9aa;
+    --border: #923515;
   }
 }
 * { box-sizing: border-box }
 body, h1, h2, p { margin: 0 }
-h1, h2, strong, th { font: 600 1.4rem/1.25 Erode, Georgia, serif }
+h1, h2, strong, th { font: italic 700 1.4rem/1.25 "Noto Serif", Georgia, serif }
 h1 { font-size: clamp(1.7rem, 3vw, 2.2rem) }
 h2 { margin-bottom: .85rem }
 strong, th { font-size: 1.05rem }
@@ -61,9 +66,9 @@ header { background: var(--surface); border-bottom: 1px solid var(--rule) }
 .bar, .heading, .row { justify-content: space-between }
 .bar { padding-block: 1rem; gap: 1rem 2rem }
 .brand, .brand img { display: block }
-.brand img { width: 184px }
+.brand img { width: 162px }
 nav { margin-right: auto }
-nav a { padding: .5rem .75rem; border-radius: .5rem; text-decoration: none }
+nav a { padding: .5rem .75rem; border-radius: 2rem; text-decoration: none }
 nav a:hover { text-decoration: underline }
 nav [aria-current] { background: var(--action); color: var(--contrast) }
 main.wrap, .stack, .columns { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr) }
@@ -99,7 +104,7 @@ input, select { background: var(--canvas); color: inherit; min-width: 0; width: 
 button { cursor: pointer; color: var(--contrast); background: var(--action); border-color: transparent }
 button:hover { text-decoration: underline; text-underline-offset: .2em }
 .quiet { color: var(--action); background: transparent; border-color: var(--action) }
-.danger:hover, [role=alert] { color: #171b1a; background: var(--butter); border-color: transparent }
+.danger:hover, [role=alert] { color: #1b1412; background: var(--gold); border-color: transparent }
 [role=alert] { border-radius: .5rem; padding: .7rem 1rem }
 .login { width: min(28rem, 92vw); margin: 12vh auto 2rem }
 .login section { padding: clamp(1rem, 4vw, 2rem) }

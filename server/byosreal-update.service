@@ -1,5 +1,5 @@
 [Unit]
-Description=ByosReal Compose updater
+Description=Hunlov Compose updater
 After=docker.service
 Requires=docker.service
 

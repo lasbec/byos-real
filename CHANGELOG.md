@@ -21,6 +21,7 @@
 
 ### Server
 
+- Patch — Use Hunlov branding and bundled fonts for administration and invitations.
 - Minor — Run versioned database migrations and support backed-up updates through Compose or the admin page.
 - Minor — Keep an invitation in its browser tab during Android installation.
 - Minor — Accept excuses until posting and allow admins to add shared excuses.

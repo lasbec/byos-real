@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="htmx-config" content='{"allowEval":false,"includeIndicatorStyles":false,"historyCacheSize":0}'>
-  <title>Byos-Real · Administration</title>
+  <title>Hunlov · Administration</title>
   <link rel="icon" href="/admin/logo-icon.svg">
   <link rel="stylesheet" href="/admin/style.css">
   <script src="/admin/htmx.min.js" defer></script>
@@ -12,7 +12,7 @@
 <body hx-history="false">
 {{if .SignedIn}}
 <header><div class="wrap bar">
-  <a href="/admin" class="brand"><img src="/admin/logo-standard.svg" alt="Byos-Real"></a>
+  <a href="/admin" class="brand"><img src="/admin/logo-standard.svg" alt="Hunlov"></a>
   <nav aria-label="Administration">
     <a href="/admin" {{if not .View}}aria-current="page"{{end}}>Overview &amp; settings</a>
     <a href="/admin?view=members" {{if eq .View "members"}}aria-current="page"{{end}}>Members &amp; invitations</a>
@@ -267,7 +267,7 @@
 {{else}}
 <main class="login">
   <section>
-    <img width="184" src="/admin/logo-standard.svg" alt="Byos-Real" class="brand">
+    <img width="184" src="/admin/logo-standard.svg" alt="Hunlov" class="brand">
     <h1>Sign in to administration</h1>
     <p>{{.Host}}</p>
     <form method="post" class="stack">

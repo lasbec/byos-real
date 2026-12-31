@@ -35,7 +35,7 @@ func check(err error) {
 var version = "dev"
 
 func main() {
-	log.Printf("ByosReal %s", version)
+	log.Printf("Hunlov %s", version)
 	ctx := context.Background()
 	if os.Getenv("DATABASE_URL") == "" {
 		log.Fatal("DATABASE_URL required")

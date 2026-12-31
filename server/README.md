@@ -128,9 +128,8 @@ manually. Test the service with `python3 -B -m unittest test_updater`.
 
 ## Browser administration
 
-For the brand fonts, place the original Fontshare files in `design/fonts/` as described in the brand guide.
-From `server/`, run `mkdir -p admin/fonts && cp ../design/fonts/*.ttf admin/fonts/` before building
-the binary or Docker image. Builds without local fonts use the browser's serif fallback.
+The binary embeds the Hunlov logos and Noto Serif webfonts with their license in `admin/`.
+No external font service or download step is required.
 
 Generate an independent random key with `openssl rand -hex 32`. Put it in `ADMIN_TOKEN` in the private
 `.env` file for Compose or export it for a local process. Open `/admin` over HTTPS. The proxy must preserve the
@@ -156,7 +155,7 @@ Extended invitation allows unlimited links and grants. Removing rights revokes l
 permissions. Suspending an account revokes all its links. Existing registrations remain unchanged.
 Switch to open registration, manual approval or
 administrator-created accounts only in server settings. Pending members cannot sign in until approved.
-The server generates invitation QR codes. The HTTPS invitation page shows the server and offers **Open in ByosReal**.
+The server generates invitation QR codes. The HTTPS invitation page shows the server and offers **Open in Hunlov**.
 New Android users can choose **Download Android APK** to install the signed release from GitHub, then return to
 the same tab and open the app. The tab keeps the latest invitation in session storage across reloads. If it is
 missing, reopen the original link. The app signs in after registration unless the account needs approval.

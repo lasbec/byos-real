@@ -26,7 +26,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-//go:embed admin
+//go:embed admin/*.html admin/*.js admin/*.css admin/*.svg admin/htmx.LICENSE admin/noto
 var assets embed.FS
 
 func inviteQR(host, code string) (template.URL, error) {
@@ -101,7 +101,10 @@ func (s *server) mountAdmin(mux *http.ServeMux) {
 	mux.HandleFunc("GET /join.js", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFileFS(w, r, assets, "admin/join.js")
 	})
-	for _, name := range []string{"style.css", "logo-standard.svg", "logo-icon.svg", "fonts/Erode-Semibold.ttf", "fonts/Recia-Regular.ttf"} {
+	for _, name := range []string{
+		"style.css", "logo-standard.svg", "logo-icon.svg",
+		"noto/NotoSerif-BoldItalic.woff2", "noto/NotoSerif-Regular.woff2", "noto/OFL.txt",
+	} {
 		mux.HandleFunc("GET /admin/"+name, func(w http.ResponseWriter, r *http.Request) {
 			http.ServeFileFS(w, r, assets, "admin/"+name)
 		})
