@@ -19,7 +19,7 @@ cleanup() {
         docker compose -p "$name" down --volumes --rmi local || echo "Check test project $name" >&2
     done
     if [[ -n ${registry:-} ]]; then docker stop "$registry" >/dev/null; fi
-    if [[ -n ${image:-} ]]; then docker image rm "$image" >/dev/null || true; fi
+    if [[ -n ${image:-} ]]; then docker image rm "$image:latest" "$image:run-2" >/dev/null || true; fi
     rm -rf "$work"
 }
 trap cleanup EXIT
@@ -42,8 +42,16 @@ expect_failure() {
     fi
 }
 
+expect_update_error() {
+    local actual=0 expected=$1
+    shift
+    ./update.sh "$@" || actual=$?
+    test "$actual" = "$expected"
+}
+
 verify() {
     login
+    test "$(sql 'SELECT invite_days FROM settings')" = 17
     request "$api/memories" | jq -e --arg id "$id" '.[0].post.id == $id'
     for camera in front rear; do
         request "$api/photos/$id/$camera" | cmp - "$camera.original"
@@ -55,6 +63,7 @@ sql() {
 }
 
 docker compose up -d --build --wait
+sql "UPDATE settings SET invite_days = 17"
 docker compose exec -T server byosreal create-user alice <<< 'demo password'
 login
 python3 - <<'PY'
@@ -74,15 +83,31 @@ test "$(stat -c %a snapshot)" = 700
 expect_failure ./snapshot.sh backup snapshot
 
 registry=$(docker run --rm -d -p 127.0.0.1::5000 registry:3)
-image=$(docker port "$registry" 5000/tcp)/"$project":latest
-sed -i "s|ghcr.io/lasbec/byos-real:latest|$image|" compose.release.yaml
-docker build --label byosreal.test="$project" -t "$image" .
-docker push "$image"
-docker image rm "$image"
-expect_failure ./update.sh snapshot
+image=$(docker port "$registry" 5000/tcp)/"$project"
+sed -i "s|ghcr.io/lasbec/byos-real|$image|" compose.release.yaml
+docker build --label byosreal.test="$project" -t "$image:latest" -t "$image:run-2" .
+docker push --all-tags "$image"
+docker image rm "$image:latest" "$image:run-2"
+(
+    exec 3< .
+    flock -n 3
+    expect_update_error 75 locked
+    BYOS_LOCK_FD=3 expect_update_error 2 missing run-3
+)
+expect_update_error 1 snapshot
+mkdir limited
+printf '#!/bin/sh\necho 0\n' > limited/df
+printf '#!/bin/sh\nexit 1\n' > limited/sha256sum
+chmod +x limited/*
+PATH="$PWD/limited:$PATH" expect_update_error 1 full
+test ! -e full/.env
+mv limited/df .
+PATH="$PWD/limited:$PATH" expect_update_error 1 interrupted
+test -s interrupted/photos.tar
+test ! -e interrupted/SHA256SUMS
 verify
 sql 'INSERT INTO schema_migrations(version) VALUES (999999)'
-expect_failure ./update.sh rejected
+expect_update_error 3 rejected
 test -s rejected/SHA256SUMS
 test -z "$(docker compose ps --status running -q server)"
 sql 'DROP TABLE schema_migrations'
@@ -91,9 +116,21 @@ sql 'DROP TABLE schema_migrations'
 ./update.sh upgrade
 cmp upgrade/.env .env
 test "$(sql 'SELECT min(version) FROM schema_migrations')" = 1
-test "$(docker inspect --format '{{.Config.Image}}' "$(docker compose ps -q server)")" = "$image"
+test "$(docker inspect --format '{{.Config.Image}}' "$(docker compose ps -q server)")" = "$image:latest"
 verify
 echo "Updated a source build to a registry image with the same account, post and photos."
+cat > compose.updater.yaml <<'YAML'
+services:
+  server:
+    healthcheck:
+      test: ["CMD", "false"]
+      interval: 1s
+      start_period: 1s
+      retries: 1
+YAML
+expect_update_error 4 unhealthy run-2
+test -s unhealthy/SHA256SUMS
+test "$(docker inspect --format '{{.Config.Image}}' "$(docker compose ps -q server)")" = "$image:run-2"
 
 docker compose down --rmi local
 mv .env original.env

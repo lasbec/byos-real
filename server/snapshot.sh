@@ -3,8 +3,8 @@ set -euo pipefail
 umask 077
 
 fail() {
-    echo "$*" >&2
-    exit 1
+    echo "$1" >&2
+    exit "${2:-1}"
 }
 
 prepare() {
@@ -22,6 +22,19 @@ checksums() {
     (cd "$snapshot" && sha256sum .env byos.dump photos.tar)
 }
 
+check_space() {
+    local database photos settings_bytes available required
+    database=$(compose exec -T db psql -U byos -Atc "SELECT pg_database_size('byos')")
+    photos=$(compose exec -T server du -sk /photos | cut -f1)
+    settings_bytes=$(stat -c %s .env)
+    available=$(df -B1 --output=avail "$snapshot" | tail -1 | tr -d ' ')
+    [[ $database =~ ^[0-9]+$ && $photos =~ ^[0-9]+$ && $available =~ ^[0-9]+$ ]] ||
+        fail "Cannot estimate backup space."
+    required=$(( (database + photos * 1024 + settings_bytes) * 11 / 10 + 16 * 1024 * 1024 ))
+    (( available >= required )) ||
+        fail "Insufficient backup space. Need about $required bytes, have $available."
+}
+
 backup() {
     [[ -f .env ]] || fail "Keep the server settings in .env before backing up."
     running=$(compose ps --status running --services)
@@ -30,6 +43,7 @@ backup() {
     container=$(compose ps --quiet server)
     image=$(docker inspect --format '{{.Image}}' "$container")
     mkdir -m 700 -- "$snapshot"
+    check_space
     cat .env > "$snapshot/.env"
     trap 'compose start --wait server' EXIT
     trap 'exit 1' INT TERM
