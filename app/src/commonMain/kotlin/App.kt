@@ -119,6 +119,7 @@ private fun AppContent(
             Modifier.padding(padding).fillMaxSize().imePadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            model.device.appUpdates?.let { UpdateBanner(model, it, foreground) }
             if (model.busy && !model.refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
             else Spacer(Modifier.height(4.dp))
             if (model.refreshFailed) {
@@ -228,6 +229,7 @@ private fun SignIn(model: Community, initialAddress: String, onAddressHandled: (
         val value = input.trim()
         val link = if ("/join#" in value) runCatching { Invitation.parse(value) }.getOrNull() else null
         address = link?.server ?: value
+        model.selectedAddress = address
         invitation = link?.code.orEmpty()
         creating = link != null
         policy = null

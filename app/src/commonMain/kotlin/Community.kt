@@ -20,6 +20,7 @@ data class Capture(val front: ByteArray, val rear: ByteArray, val capturedAt: Lo
 }
 
 interface Device {
+    val appUpdates: AppUpdates? get() = null
     val loginHistory: LoginHistory? get() = null
     suspend fun locality(): String? = null
     fun shareInvitation(link: String) = Unit
@@ -35,6 +36,7 @@ interface Device {
 enum class Tab { Today, Friends, Invite, Memories, Profile }
 
 class Community(val client: ByosClient, val device: Device, private val scope: CoroutineScope) {
+    internal var selectedAddress by mutableStateOf("")
     var saved by mutableStateOf(client.savedSession())
         private set
     var server by mutableStateOf("")

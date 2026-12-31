@@ -73,6 +73,17 @@ the next 30 prompts. Sign out to remove the saved session and cancel reminders b
 
 ## Android downloads
 
+At launch and when returning to the foreground, the app checks the official GitHub release at most every six
+hours. A failed check can retry after one hour. Select **Update** to check the selected server, download the
+versioned APK and open Android's installer. A known API mismatch prompts for confirmation. A missing or
+unreachable server does not block the download. Dismissing a release hides only that version code.
+
+If Android asks, allow installs from ByosReal and confirm the update. Android checks the existing signing key.
+After a failed transfer, use **Retry**. To verify the flow, install a previous signed release, check the
+progress and installer, and confirm the new version opens with the same account.
+
+Each signed APK includes an adjacent `byos-real.json` asset with `version`, `versionCode` and `apiVersions`.
+
 - [Download the latest APK from main](https://github.com/lasbec/byos-real/releases/latest/download/byos-real.apk).
 - Find [earlier APKs](https://github.com/lasbec/byos-real/releases) under `android-vX.Y.Z` or `android-main-*`.
 

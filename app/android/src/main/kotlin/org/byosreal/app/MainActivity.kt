@@ -43,6 +43,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity(), Device {
+    override val appUpdates: byosreal.AppUpdates by lazy { AndroidUpdates(this) }
     private val engine = OkHttp.create()
     private lateinit var client: ByosClient
     private val reminders by lazy { Reminders(this) }
