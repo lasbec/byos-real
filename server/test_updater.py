@@ -1,4 +1,5 @@
 from pathlib import Path
+import subprocess
 import tempfile
 import threading
 import unittest
@@ -60,3 +61,36 @@ class UpdateTest(unittest.TestCase):
             self.assertEqual(run.call_args.args[0][-1], "run-9")
             self.assertIn("Download failed", self.request("status")["result"])
             self.assertTrue(self.service.file.is_file())
+
+    def test_repeat_request_observes_the_confirmed_build(self):
+        self.service.save(latest=9)
+        started = threading.Event()
+        finish = threading.Event()
+        completed = threading.Event()
+        launch = self.service.install
+
+        def install(*args):
+            try:
+                launch(*args)
+            finally:
+                completed.set()
+
+        def run(*args, **kwargs):
+            started.set()
+            finish.wait(5)
+            return subprocess.CompletedProcess(args[0], 0)
+
+        with patch.object(self.service, "install", install), patch("subprocess.run", side_effect=run) as command:
+            try:
+                self.assertTrue(self.request("install 9")["running"])
+                self.assertTrue(started.wait(3))
+                with patch("updater.latest", return_value=10):
+                    self.service.check()
+                for request in ("install 9", "install 10", "status"):
+                    self.assertEqual(self.request(request)["result"], "Updating to build 9")
+            finally:
+                finish.set()
+                self.assertTrue(completed.wait(3))
+            command.assert_called_once()
+            self.assertEqual(command.call_args.args[0][-1], "run-9")
+            self.assertEqual(self.request("status")["result"], "Updated to build 9.")
