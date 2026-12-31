@@ -377,7 +377,17 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
 
     internal suspend fun reactWithSlot(post: Post, slot: Int) {
         client.setRealMoji(post.id, slot)
-        replies = client.replies(post.id)
+        showReaction(post.id, realMojis.find { it.slot == slot })
+        if (selected?.id == post.id) replies = client.replies(post.id)
+    }
+
+    private fun showReaction(id: String, reaction: RealMoji?) {
+        if (!supports("todayReactions")) return
+        val snapshot = today ?: return
+        today = snapshot.copy(posts = snapshot.posts.map {
+            if (it.id == id) it.copy(myRealMoji = reaction) else it
+        })
+        if (selected?.id == id) selected = selected?.copy(myRealMoji = reaction)
     }
 
     fun back() {
@@ -418,6 +428,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
     fun remove(reply: Reply) = launch {
         client.deleteReply(reply.id)
         replies = replies.filterNot { it.id == reply.id }
+        if (reply.realMoji != null) selected?.let { showReaction(it.id, null) }
     }
 
     fun signOut() = launch {

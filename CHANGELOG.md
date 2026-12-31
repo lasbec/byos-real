@@ -4,6 +4,7 @@
 
 ### App
 
+- Minor — React on Today photos with servers advertising todayReactions. Update the server to enable it.
 - Minor — Prioritize requests, count incoming requests and show Invite to eligible members.
 - Patch — Keep the posted excuse next to the Late label and capture time.
 - Minor — Give Today photos more room, scroll the header and shorten the navigation bar.

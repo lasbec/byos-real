@@ -226,7 +226,12 @@ private fun PostItem(model: Community, post: Post, feed: Boolean) {
         if (post.locality.isNotEmpty()) Text(post.locality, style = MaterialTheme.typography.bodyMedium)
         PostDetails(model, post)
     }
-    PhotoPair(model, post.id, null, feed)
+    Box {
+        PhotoPair(model, post.id, null, feed)
+        if (feed && post.author != model.username && model.supports("todayReactions")) {
+            TodayReaction(model, post, Modifier.align(Alignment.BottomEnd).padding(12.dp))
+        }
+    }
     if (feed) {
         TextButton({ model.openPost(post) }, Modifier.padding(horizontal = edge), enabled = !model.busy) {
             Icon(Icons.Rounded.ChatBubbleOutline, null)
