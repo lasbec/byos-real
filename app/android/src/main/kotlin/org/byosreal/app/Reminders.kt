@@ -53,7 +53,7 @@ internal class Reminders(private val context: Context) {
         val intent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val notification = Notification.Builder(context, channel)
-            .setSmallIcon(R.drawable.camera)
+            .setSmallIcon(R.drawable.chicken_outline)
             .setContentTitle(context.getString(R.string.app_name))
             .setContentText(context.getString(R.string.prompt))
             .setContentIntent(PendingIntent.getActivity(context, 0, intent, flags))

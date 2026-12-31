@@ -1,0 +1,9 @@
+<resources>
+    <color name="espresso">#1B1412</color>
+    <style name="Hunlov" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/espresso</item>
+        <item name="android:statusBarColor">@color/espresso</item>
+        <item name="android:navigationBarColor">@color/espresso</item>
+        <item name="android:colorAccent">#FFA45F</item>
+    </style>
+</resources>
