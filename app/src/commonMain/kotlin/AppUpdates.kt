@@ -77,7 +77,7 @@ internal fun UpdateBanner(model: Community, updater: AppUpdates, foreground: Boo
         AlertDialog(
             onDismissRequest = { warning = null },
             title = { Text("Server update may be needed") },
-            text = { Text("ByosReal ${update.version} cannot connect to $server. Download anyway?") },
+            text = { Text("Hunlov ${update.version} cannot connect to $server. Download anyway?") },
             confirmButton = { TextButton({ warning = null; download() }) { Text("Download anyway") } },
             dismissButton = { TextButton({ warning = null }) { Text("Cancel") } },
         )
@@ -87,8 +87,8 @@ internal fun UpdateBanner(model: Community, updater: AppUpdates, foreground: Boo
             Text(when {
                 failed -> "Could not install the update."
                 checking -> "Checking server compatibility…"
-                progress != null -> "Downloading ByosReal ${update.version} · $progress%"
-                else -> "ByosReal ${update.version} available"
+                progress != null -> "Downloading Hunlov ${update.version} · $progress%"
+                else -> "Hunlov ${update.version} available"
             }, Modifier.weight(1f))
             if (!checking && progress == null) {
                 TextButton({

@@ -2,7 +2,6 @@ package byosreal
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,7 +47,7 @@ fun ByosApp(
     device: Device,
     initialAddress: String = "",
     foreground: Boolean = true,
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = true,
     brand: Brand? = null,
     onAddressHandled: () -> Unit = {},
     backHandler: @Composable (() -> Unit) -> Unit = {},
@@ -180,8 +179,8 @@ internal fun Landscape(modifier: Modifier) {
     Canvas(modifier.clip(corners)) {
         val w = size.width
         val h = size.height
-        drawRect(Brush.verticalGradient(listOf(Color(0xff91c6a4), Color(0xfff4f5f0), Color(0xfff2d58a))))
-        drawCircle(Color(0xfff2d58a), h * .21f, Offset(w * .71f, h * .39f))
+        drawRect(Brush.verticalGradient(listOf(Color(0xfff28e42), Color(0xffffedd7), Color(0xffffb63e))))
+        drawCircle(Color(0xffffb63e), h * .21f, Offset(w * .71f, h * .39f))
         val far = Path().apply {
             moveTo(0f, .58f * h)
             lineTo(.19f * w, .29f * h)
@@ -192,8 +191,8 @@ internal fun Landscape(modifier: Modifier) {
             lineTo(0f, h)
             close()
         }
-        drawPath(far, Color(0xff356b4b))
-        drawRect(Color(0xff91c6a4), Offset(0f, h * .72f), Size(w, h * .28f))
+        drawPath(far, Color(0xff923515))
+        drawRect(Color(0xfff28e42), Offset(0f, h * .72f), Size(w, h * .28f))
         val slope = Path().apply {
             moveTo(0f, h * .43f)
             lineTo(w * .62f, h)
@@ -204,11 +203,11 @@ internal fun Landscape(modifier: Modifier) {
             lineTo(w, h)
             close()
         }
-        drawPath(slope, Color(0xff242a28))
+        drawPath(slope, Color(0xff2b201c))
         for (i in 0..3) {
             val x = (.60f + .022f * i) * w
             val y = (.76f + i * .05f) * h
-            drawLine(Color(0xfff2d58a), Offset(x, y), Offset(x + w * (.12f - i * .025f), y), 2.dp.toPx())
+            drawLine(Color(0xffffb63e), Offset(x, y), Offset(x + w * (.12f - i * .025f), y), 2.dp.toPx())
         }
     }
 }

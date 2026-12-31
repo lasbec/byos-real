@@ -5,6 +5,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.Font
 import javax.imageio.ImageIO
 import androidx.compose.ui.unit.dp
@@ -88,9 +90,10 @@ private class PreviewDevice(private val frame: Frame) : Device {
 }
 
 internal fun previewBrand(): Brand {
-    fun family(name: String) = if (Brand::class.java.getResource("/$name") == null) FontFamily.Serif
-        else FontFamily(Font(name))
-    return Brand(family("Erode-Semibold.ttf"), family("Recia-Regular.ttf")) { name ->
+    return Brand(
+        FontFamily(Font("NotoSerif-BoldItalic.ttf", weight = FontWeight.Bold, style = FontStyle.Italic)),
+        FontFamily(Font("NotoSerif-Regular.ttf")),
+    ) { name ->
         ImageIO.read(requireNotNull(Brand::class.java.getResource("/$name"))).toComposeImageBitmap()
     }
 }
@@ -98,7 +101,7 @@ internal fun previewBrand(): Brand {
 fun main() = application {
     Window(
         onCloseRequest = ::exitApplication,
-        title = "Byos-Real",
+        title = "Hunlov",
         state = rememberWindowState(width = 414.dp, height = 846.dp),
     ) {
         val engine = remember { OkHttp.create() }

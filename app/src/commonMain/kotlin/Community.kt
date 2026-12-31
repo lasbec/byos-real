@@ -117,7 +117,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
 
     fun failed(error: Exception) {
         message = when (error) {
-            is IncompatibleApi -> if (error.updateApp) "Update ByosReal to connect to this newer server."
+            is IncompatibleApi -> if (error.updateApp) "Update Hunlov to connect to this newer server."
                 else "This server needs an update. Contact its operator."
             is DiscoveryFailure -> "Could not check server compatibility. Check the connection and try again."
             is ApiError -> when (error.status) {

@@ -4,6 +4,8 @@
 
 ### App
 
+- Patch — Rename the app to Hunlov and refresh the icon, typography and dark theme.
+
 - Minor — Offer Android releases in the app, check server compatibility and open the system installer.
 - Minor — Open invitations in registration, sign in after creation and remember previous server logins.
 - Minor — Allow choosing an excuse until posting, including after the deadline. Update older servers for this.

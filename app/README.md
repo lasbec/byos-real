@@ -2,10 +2,8 @@
 
 The Kotlin Multiplatform client runs its shared Compose UI and tests on the JVM. iOS is pending.
 Use JDK 17 and Gradle 8.14.3 in this directory.
-Run `../design/fonts.sh` with Bash 4+, curl, unzip and sha256sum to fetch the original Erode and Recia
-files from Fontshare after reviewing the license in the [brand guide](../design/DESIGN.md).
-Both builds embed these fonts when present and fall back to a system serif offline without them.
-The PNG logos in `brand/` are 192 dpi exports of the guide's SVGs with the light and dark colors applied.
+Both builds bundle Noto Serif from `design/noto/` and the [Hunlov artwork](../design/DESIGN.md).
+Export the stacked SVG at 784 × 704 in each color scheme and the icon at 192 × 192 into `app/brand/`.
 
 - Run the preview with `gradle run`. Enter a trusted HTTPS origin or invitation link. Set `BYOS_SERVER` to
   prefill the address. The preview uses JPEG file dialogs for both cameras in the selected order. It does
@@ -31,10 +29,10 @@ Open `android/` as a Gradle project. The Android build includes the same Kotlin 
 Gradle 8.14.3. Point `ANDROID_HOME` at the SDK. From `app/` run these commands.
 
 - Build a debug APK with `gradle -p android assembleDebug`. Install on a connected device with
-  `gradle -p android installDebug` and launch Byos-Real. Android 8 or later and both cameras are required.
+  `gradle -p android installDebug` and launch Hunlov. Android 8 or later and both cameras are required.
 - Run lint with `gradle -p android lintDebug`. Run shared tests with `gradle jvmTest`.
 - On a device, enter the server URL, scan the operator's QR code or share the invitation as plain text.
-  Open an HTTPS invitation in the browser and choose **Open in ByosReal**. If you need the app, choose
+  Open an HTTPS invitation in the browser and choose **Open in Hunlov**. If you need the app, choose
   **Download Android APK**, install it and return to the same tab. Reloading that tab keeps the invitation
   when session storage is available. If the code is missing, reopen the original invitation.
   If another account is active, sign out to review the incoming invitation.
@@ -54,7 +52,7 @@ needs approval. If automatic sign-in fails, retry **Sign in** with the same acco
 
 You can change locality sharing under Profile. With sharing enabled,
 posting asks Android for approximate location and uses its geocoder. Only the locality name goes to the
-ByosReal server. If permission or lookup fails, the post goes through without a name. Switching sharing off
+Hunlov server. If permission or lookup fails, the post goes through without a name. Switching sharing off
 does not remove names from existing posts. The JVM preview has no location provider.
 
 If you decline camera or notification access, the app offers a shortcut to system settings.
@@ -78,7 +76,7 @@ hours. A failed check can retry after one hour. Select **Update** to check the s
 versioned APK and open Android's installer. A known API mismatch prompts for confirmation. A missing or
 unreachable server does not block the download. Dismissing a release hides only that version code.
 
-If Android asks, allow installs from ByosReal and confirm the update. Android checks the existing signing key.
+If Android asks, allow installs from Hunlov and confirm the update. Android checks the existing signing key.
 After a failed transfer, use **Retry**. To verify the flow, install a previous signed release, check the
 progress and installer, and confirm the new version opens with the same account.
 
@@ -113,7 +111,7 @@ After reviewing the SDK license, run `sdkmanager "platforms;android-36" "build-t
 Use a phone with USB debugging authorized. Check `adb devices`, then build, lint and install as above.
 Use a test community with HTTPS, a second member and photos intended for testing.
 
-1. Open a single-use invitation in the browser, then in Byos-Real. Check the displayed origin before registering.
+1. Open a single-use invitation in the browser, then in Hunlov. Check the displayed origin before registering.
    Also try scanning a QR code and pasting a server URL. Confirm a used invitation cannot register another member.
 2. Decline camera permission and return through settings. Check the rear and front photos in portrait and landscape,
    cancel a retake, then post. Confirm both members must post to see each other and be mutual friends by default.

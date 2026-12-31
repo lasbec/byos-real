@@ -56,5 +56,5 @@ compose.desktop {
 }
 
 tasks.named<Copy>("jvmProcessResources") {
-    from("brand", "../design/fonts")
+    from("brand", "../design/noto")
 }

@@ -1,1 +1,1 @@
-rootProject.name = "byosreal-client"
+rootProject.name = "hunlov-client"
