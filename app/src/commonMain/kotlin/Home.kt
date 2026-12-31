@@ -94,30 +94,15 @@ internal fun Home(model: Community, today: Updates) {
         else -> model.tab.name
     }
     Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = screenEdge - 8.dp, vertical = controlGap),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (post != null || draft != null) {
-                IconButton(model::back, enabled = !model.busy) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
-                }
-            } else {
-                Logo(compact = true)
-            }
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(model.server.removePrefix("https://"), style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            IconButton(model::refresh, enabled = !model.busy) { Icon(Icons.Rounded.Refresh, "Refresh") }
-        }
+        val feed = model.tab == Tab.Today && post == null && draft == null
+        val edge = if (feed) 0.dp else screenEdge
+        if (!feed) HomeHeader(model, title, post != null || draft != null)
         model.downloaded?.let { DownloadProgress(it, model::cancelDownload) }
         PullToRefreshBox(isRefreshing = model.refreshing, onRefresh = model::refresh) {
             key(title) {
                 LazyColumn(
                     Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = screenEdge, end = screenEdge, bottom = 32.dp),
+                    contentPadding = PaddingValues(start = edge, end = edge, bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(sectionGap),
                 ) {
                     when {
@@ -138,7 +123,10 @@ internal fun Home(model: Community, today: Updates) {
                             items(model.replies, key = { it.id }) { ReplyRow(model, it) }
                         }
                         model.tab == Tab.Today -> {
-                            if (!today.unlocked) item { LockedFeed(model, today.current) }
+                            item { HomeHeader(model, title, false) }
+                            if (!today.unlocked) item {
+                                Column(Modifier.padding(horizontal = screenEdge)) { LockedFeed(model, today.current) }
+                            }
                             items(today.posts, key = { it.id }) { PostItem(model, it, true) }
                         }
                         model.tab == Tab.Memories -> {
@@ -180,6 +168,28 @@ internal fun Home(model: Community, today: Updates) {
 }
 
 @Composable
+private fun HomeHeader(model: Community, title: String, canGoBack: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = screenEdge - 8.dp, vertical = controlGap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (canGoBack) {
+            IconButton(model::back, enabled = !model.busy) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
+            }
+        } else {
+            Logo(compact = true)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(model.server.removePrefix("https://"), style = MaterialTheme.typography.bodySmall,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        IconButton(model::refresh, enabled = !model.busy) { Icon(Icons.Rounded.Refresh, "Refresh") }
+    }
+}
+
+@Composable
 private fun LockedFeed(model: Community, prompt: Prompt) {
     Landscape(Modifier.fillMaxWidth().aspectRatio(1.48f))
     Spacer(Modifier.height(20.dp))
@@ -198,20 +208,22 @@ private fun LockedFeed(model: Community, prompt: Prompt) {
 }
 
 @Composable
-private fun PostItem(model: Community, post: Post, conversation: Boolean) {
+private fun PostItem(model: Community, post: Post, feed: Boolean) {
     var confirm by remember(post.id) { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(post.author, Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        if (post.late) Text(lateLabel(post.capturedAt), color = MaterialTheme.colorScheme.primary)
-        if (post.author == model.username) {
-            IconButton({ confirm = true }) { Icon(Icons.Rounded.DeleteOutline, "Delete post") }
+    val edge = if (feed) screenEdge else 0.dp
+    Column(Modifier.padding(horizontal = edge)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(post.author, Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            if (post.author == model.username) {
+                IconButton({ confirm = true }) { Icon(Icons.Rounded.DeleteOutline, "Delete post") }
+            }
         }
+        if (post.locality.isNotEmpty()) Text(post.locality, style = MaterialTheme.typography.bodyMedium)
+        PostDetails(model, post)
     }
-    if (post.locality.isNotEmpty()) Text(post.locality, style = MaterialTheme.typography.bodyMedium)
-    PostDetails(model, post)
-    PhotoPair(model, post.id, null)
-    if (conversation) {
-        TextButton({ model.openPost(post) }, enabled = !model.busy) {
+    PhotoPair(model, post.id, null, feed)
+    if (feed) {
+        TextButton({ model.openPost(post) }, Modifier.padding(horizontal = edge), enabled = !model.busy) {
             Icon(Icons.Rounded.ChatBubbleOutline, null)
             Spacer(Modifier.width(controlGap))
             Text("Comments and reactions")
@@ -231,13 +243,13 @@ private fun PostItem(model: Community, post: Post, conversation: Boolean) {
 }
 
 @Composable
-private fun PhotoPair(model: Community, id: String?, capture: Capture?) {
+private fun PhotoPair(model: Community, id: String?, capture: Capture?, feed: Boolean = false) {
     var frontLarge by remember(id, capture) { mutableStateOf(false) }
     val inset = remember(id, capture) { Inset() }
     val swap = if (frontLarge) "Enlarge rear photo" else "Enlarge front photo"
-    Box(Modifier.fillMaxWidth().aspectRatio(.89f).onSizeChanged(inset::resizeFrame).clip(corners).clickable(onClickLabel = swap) {
-        frontLarge = !frontLarge
-    }) {
+    val frame = if (feed) Modifier.padding(horizontal = 4.dp).aspectRatio(.8f) else Modifier.aspectRatio(.89f)
+    Box(Modifier.fillMaxWidth().then(frame).onSizeChanged(inset::resizeFrame).clip(corners)
+        .clickable(onClickLabel = swap) { frontLarge = !frontLarge }) {
         for (main in listOf(true, false)) {
             val camera = if (frontLarge == main) Camera.FRONT else Camera.REAR
             val layout = if (main) Modifier.fillMaxSize() else inset.modifier().padding(12.dp)

@@ -4,6 +4,8 @@
 
 ### App
 
+- Patch — Keep the posted excuse next to the Late label and capture time.
+- Minor — Give Today photos more room, scroll the header and shorten the navigation bar.
 - Minor — Confirm registration passwords and briefly reveal typed characters when enabled.
 - Minor — Submit Friends searches from the keyboard and use Name alongside Username.
 - Minor — Check compatibility before connecting, including legacy v1 servers.

@@ -18,13 +18,16 @@ internal fun TitleField(title: String, change: (String) -> Unit) {
 
 @Composable
 internal fun PostDetails(model: Community, post: Post) {
-    if (post.excuse.isNotEmpty()) {
-        Text(post.excuse)
-        if (post.author == model.username) {
+    val owner = post.author == model.username
+    if (post.late || post.excuse.isNotEmpty()) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(controlGap)) {
+            if (post.late) Text(lateLabel(post.capturedAt), color = MaterialTheme.colorScheme.primary)
+            if (post.excuse.isNotEmpty()) Text(post.excuse)
+        }
+        if (owner && post.excuse.isNotEmpty()) {
             TextButton({ model.removeExcuse(post) }, enabled = !model.busy) { Text("Remove excuse") }
         }
     }
-    val owner = post.author == model.username
     if (owner || post.title.isNotBlank()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(post.title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)

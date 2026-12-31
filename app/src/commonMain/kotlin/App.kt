@@ -74,7 +74,10 @@ private fun AppContent(
     Scaffold(
         bottomBar = {
             if (model.today != null && model.selected == null && model.draft == null) {
-                NavigationBar {
+                NavigationBar(
+                    modifier = Modifier.windowInsetsPadding(NavigationBarDefaults.windowInsets).height(64.dp),
+                    windowInsets = WindowInsets(0),
+                ) {
                     Tab.entries.forEach { tab ->
                         val icon = when (tab) {
                             Tab.Today -> Icons.Rounded.PhotoCamera
