@@ -265,7 +265,7 @@ paths:
   /excuses/{prompt}:
     put:
       operationId: chooseExcuse
-      summary: Add and select an excuse before the deadline or clear with an empty string
+      summary: Select or clear an excuse for the current prompt until you post, even after the deadline
       parameters:
         - {name: prompt, in: path, required: true, schema: {type: integer, format: int64}}
       requestBody:
@@ -276,10 +276,10 @@ paths:
               type: object
               required: [text]
               properties:
-                text: {type: string, maxLength: 36}
+                text: {type: string, maxLength: 36, description: Send an empty string to clear the selection.}
       responses:
         '204': {description: Saved for this prompt including late uploads. The feed stays locked.}
-        '409': {description: Outside RealTime or already posted}
+        '409': {description: Prompt is not current or you have already posted}
         '400': {$ref: '#/components/responses/Invalid'}
         default: {$ref: '#/components/responses/Failure'}
   /photos/{id}/excuse:

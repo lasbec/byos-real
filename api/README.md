@@ -38,6 +38,9 @@ complete request after the prompt deadline plus five seconds. The phone clock an
 The optional `capturedAt` is the first shutter time of the submitted pair, in Unix seconds. Replace it on retake.
 Display it beside “Late” in the viewer's time zone when available. It is the author's unverified device time.
 
+Until you post for the current prompt, you can select or clear an excuse even after the deadline.
+The server saves the last selection on the post. You can remove a published excuse but cannot replace it.
+
 Each account may have one post for the active prompt. Deleting it locks the feed again. A locked feed has no
 posts. Once unlocked, it includes your post and posts by eligible members for that prompt. In friends-only
 mode both sides must have confirmed the friendship. A photo URL grants no rights. Every download checks these

@@ -163,7 +163,6 @@ func TestPrivateFeed(t *testing.T) {
 		t.Fatal(locked)
 	}
 	now = time.Unix(u.Current.Deadline+5, 0)
-	choose("Late", 409)
 	upload := func(token string, code int) Post {
 		t.Helper()
 		body, boundary := multipartPhotos(t, "front", "rear")
@@ -187,12 +186,18 @@ func TestPrivateFeed(t *testing.T) {
 	call(bob, "GET", "profiles/bob", "", nil, 200, nil)
 	call(bob, "GET", "profiles/alice", "", nil, 404, nil)
 	now = now.Add(time.Second)
+	choose("", 204)
+	choose("Late", 204)
+	if got := feed(bob, 0); got.Pending != "Late" {
+		t.Fatal(got)
+	}
 	b := upload(bob, 201)
-	if b.Excuse != "Two" {
+	choose("Changed", 409)
+	if b.Excuse != "Late" {
 		t.Fatal(b)
 	}
 	exec("DELETE FROM excuses")
-	if got := feed(bob, 1); got.Posts[0].Excuse != "Two" || len(got.Recent) != 0 || got.Pending != "" {
+	if got := feed(bob, 1); got.Posts[0].Excuse != "Late" || len(got.Recent) != 0 || got.Pending != "" {
 		t.Fatal(got)
 	}
 	call(alice, "DELETE", "photos/"+b.ID+"/excuse", "", nil, 404, nil)
@@ -258,6 +263,7 @@ func TestPrivateFeed(t *testing.T) {
 	call(bob, "GET", photo, "", nil, 404, nil)
 	upload(bob, 201)
 	now = time.Unix(u.Upcoming[0].Start, 0)
+	choose("Past", 409)
 	if err := s.schedule(ctx); err != nil {
 		t.Fatal(err)
 	}

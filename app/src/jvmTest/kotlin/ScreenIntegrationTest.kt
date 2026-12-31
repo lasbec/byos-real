@@ -117,6 +117,41 @@ class ScreenIntegrationTest {
     }
 
     @Test
+    fun chooseAnExcuseAfterTheDeadline() {
+        var selected = ""
+        val engine = MockEngine { request ->
+            when (request.url.encodedPath) {
+                "/api/v1/session" -> respond("""{"token":"test"}""")
+                "/api/v1/updates" -> respond(
+                    """{"current":{"start":1,"deadline":2},"upcoming":[],"unlocked":false,
+                        "posts":[],"pendingExcuse":"$selected"}""",
+                )
+                "/api/v1/excuses" -> respond("""["Delayed"]""")
+                "/api/v1/excuses/1" -> {
+                    selected = "Delayed"
+                    respond("", HttpStatusCode.NoContent)
+                }
+                else -> error("Unexpected request")
+            }
+        }
+        try {
+            ByosClient(engine).use { client ->
+                ui.setContent { ByosApp(client, camera, "https://home.test", foreground = false) }
+                ui.onNode(hasSetTextAction() and hasText("Username")).performTextInput("alice")
+                ui.onNode(hasSetTextAction() and hasText("Password")).performTextInput("password")
+                ui.onNode(hasClickAction() and hasText("Sign in")).performScrollTo().performClick()
+                waitFor("Window closed · You can still post")
+                ui.onNodeWithText("Choose an excuse").performScrollTo().performClick()
+                waitFor("Delayed")
+                ui.onNodeWithText("Delayed").performClick()
+                waitFor("Your excuse · Delayed")
+            }
+        } finally {
+            engine.close()
+        }
+    }
+
+    @Test
     fun shareAndRemoveACapture() {
         val engine = OkHttp.create()
         val client = ByosClient(engine)

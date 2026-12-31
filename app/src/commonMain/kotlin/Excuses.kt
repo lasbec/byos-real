@@ -7,21 +7,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import kotlin.time.Clock
-import kotlinx.coroutines.delay
 
-@OptIn(kotlin.time.ExperimentalTime::class)
 @Composable
 internal fun ExcusePicker(model: Community, today: Updates) {
     val prompt = today.current
     if (today.pendingExcuse.isNotEmpty()) Text("Your excuse · ${today.pendingExcuse}")
-    val active by produceState(false, prompt) {
-        val remaining = prompt.deadline * 1000 - Clock.System.now().toEpochMilliseconds()
-        value = remaining > 0
-        delay(remaining)
-        value = false
-    }
-    if (!active) return
     var catalog by remember(prompt) { mutableStateOf<List<String>?>(null) }
     fun select(text: String) {
         catalog = null

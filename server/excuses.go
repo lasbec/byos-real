@@ -33,12 +33,11 @@ func (s *server) chooseExcuse(w http.ResponseWriter, r *http.Request, member str
 		if err := tx.QueryRow(ctx, "SELECT name FROM members WHERE name=$1 FOR UPDATE", member).Scan(&member); err != nil {
 			return err
 		}
-		now := s.now()
-		p, err := currentPrompt(ctx, tx, now)
+		p, err := currentPrompt(ctx, tx, s.now())
 		if err != nil {
 			return err
 		}
-		if strconv.FormatInt(p.Start, 10) != r.PathValue("prompt") || now.Unix() >= p.Deadline {
+		if strconv.FormatInt(p.Start, 10) != r.PathValue("prompt") {
 			return status(409)
 		}
 		if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM posts WHERE author=$1 AND prompt=$2)", member, p.Start).Scan(&posted); err != nil {
