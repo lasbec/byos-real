@@ -1,0 +1,6 @@
+services:
+  server:
+    environment:
+      UPDATE_SOCKET: /run/byosreal/control
+    volumes:
+      - /var/lib/byosreal-update/socket:/run/byosreal:ro

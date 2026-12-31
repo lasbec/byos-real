@@ -26,6 +26,7 @@ fi
 if (( published == 0 )); then
   docker buildx build --platform linux/amd64,linux/arm64 --push --tag "$image:$version" \
     --annotation "index:org.opencontainers.image.version=$version" \
+    --label "org.opencontainers.image.version=$version" \
     --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
     --label "org.opencontainers.image.revision=$GITHUB_SHA" server
   published=$(inspect_version "$version")
