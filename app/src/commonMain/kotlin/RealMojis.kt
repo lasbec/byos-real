@@ -63,6 +63,8 @@ internal fun RealMojiImage(model: Community, moji: RealMoji, replyId: String? = 
 private fun RealMojiDialog(model: Community, moji: RealMoji, dismiss: () -> Unit) {
     val post = model.selected
     var photo by remember { mutableStateOf<ByteArray?>(null) }
+    var capturing by remember { mutableStateOf(false) }
+    if (capturing) return
     val jpeg = photo
     AlertDialog(
         onDismissRequest = { if (!model.busy) dismiss() },
@@ -77,7 +79,16 @@ private fun RealMojiDialog(model: Community, moji: RealMoji, dismiss: () -> Unit
                 else Photo(model, jpeg, "New selfie", Modifier.size(160.dp).clip(CircleShape), 640) { jpeg }
                 Text("Changing this selfie updates every reaction you made with this slot.")
                 OutlinedButton(
-                    onClick = { model.launch { model.device.reaction()?.let { photo = it } } },
+                    onClick = {
+                        model.launch {
+                            capturing = true
+                            try {
+                                model.device.reaction()?.let { photo = it }
+                            } finally {
+                                capturing = false
+                            }
+                        }
+                    },
                     enabled = !model.busy,
                 ) {
                     Text(when {
