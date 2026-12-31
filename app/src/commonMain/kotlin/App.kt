@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 internal val corners = RoundedCornerShape(20.dp)
@@ -44,6 +45,7 @@ fun ByosApp(
     foreground: Boolean = true,
     darkTheme: Boolean = isSystemInDarkTheme(),
     brand: Brand? = null,
+    onAddressHandled: () -> Unit = {},
     backHandler: @Composable (() -> Unit) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
@@ -51,7 +53,7 @@ fun ByosApp(
     val colors = brandColors(darkTheme)
     CompositionLocalProvider(localBrand provides brand) {
         MaterialTheme(colorScheme = colors, typography = brandTypography(brand)) {
-            AppContent(model, initialAddress, foreground, backHandler)
+            AppContent(model, initialAddress, onAddressHandled, foreground, backHandler)
         }
     }
 }
@@ -60,6 +62,7 @@ fun ByosApp(
 private fun AppContent(
     model: Community,
     initialAddress: String,
+    onAddressHandled: () -> Unit,
     foreground: Boolean,
     backHandler: @Composable (() -> Unit) -> Unit,
 ) {
@@ -128,7 +131,7 @@ private fun AppContent(
                         }
                     }
                 } else if (today == null) {
-                    key(initialAddress) { SignIn(model, initialAddress) }
+                    SignIn(model, initialAddress, onAddressHandled)
                 } else {
                     LaunchedEffect(foreground, model.server) {
                         if (foreground) {
@@ -188,66 +191,90 @@ internal fun Landscape(modifier: Modifier) {
 }
 
 @Composable
-private fun SignIn(model: Community, initialAddress: String) {
-    var address by remember { mutableStateOf(initialAddress) }
+private fun SignIn(model: Community, initialAddress: String, onAddressHandled: () -> Unit) {
+    var address by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var invitation by remember { mutableStateOf("") }
+    var creating by remember { mutableStateOf(false) }
     var policy by remember { mutableStateOf<String?>(null) }
-    var profile by remember(address, policy) { mutableStateOf(Profile("", "")) }
+    var profile by remember(address, creating) { mutableStateOf(Profile("", "")) }
     var info by remember { mutableStateOf("") }
+
+    fun enterAddress(input: String) {
+        val value = input.trim()
+        val link = if ("/join#" in value) runCatching { Invitation.parse(value) }.getOrNull() else null
+        address = link?.server ?: value
+        invitation = link?.code.orEmpty()
+        creating = link != null
+        policy = null
+        name = ""
+        password = ""
+        info = ""
+        model.message = null
+    }
+
+    LaunchedEffect(initialAddress) {
+        if (initialAddress.isNotEmpty()) {
+            enterAddress(initialAddress)
+            onAddressHandled()
+        }
+    }
+
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(screenEdge),
         verticalArrangement = Arrangement.spacedBy(sectionGap),
     ) {
         Box(Modifier.align(Alignment.CenterHorizontally)) { Logo() }
-        Text(if (policy == null) "Sign in" else "Create account", style = MaterialTheme.typography.headlineLarge)
-        Text(info.ifEmpty { "Use the server your community shared with you." })
-        OutlinedTextField(
-            address,
-            { address = it.trim(); policy = null; invitation = ""; info = ""; password = "" },
-            Modifier.fillMaxWidth(),
-            label = { Text("Server URL or invitation link") },
-            placeholder = { Text("https://photos.example.org") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            singleLine = true,
-            enabled = !model.busy,
-        )
-        if (model.device.supportsScan) {
-            TextButton(
-                onClick = {
-                    model.launch {
-                        val scanned = model.device.scan() ?: return@launch
-                        address = scanned
-                        name = ""
-                        password = ""
-                        invitation = ""
-                        policy = null
-                        info = ""
+        Text(if (creating) "Create account" else "Sign in", style = MaterialTheme.typography.headlineLarge)
+        if (creating) {
+            TextButton({ enterAddress(address) }, enabled = !model.busy) { Text("Already registered? Log in") }
+            Text("Confirm the server before creating your account.")
+            Text(address, fontWeight = FontWeight.Bold)
+            if (policy == null) {
+                var retry by remember { mutableIntStateOf(0) }
+                var failed by remember(address, retry) { mutableStateOf(false) }
+                LaunchedEffect(address, retry) {
+                    model.message = null
+                    try {
+                        policy = model.client.serverInfo(address).registration
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        failed = true
+                        model.failed(error)
                     }
-                },
-                enabled = !model.busy,
-            ) {
-                Icon(Icons.Rounded.QrCodeScanner, null)
-                Spacer(Modifier.width(8.dp))
-                Text("Scan server or invitation")
+                }
+                if (failed) Button({ retry++ }) { Text("Retry") }
+                else LinearProgressIndicator(Modifier.fillMaxWidth())
+                return@Column
             }
-        }
-        if ("/join#" in address) {
-            Button(
-                onClick = {
-                    model.launch {
-                        val link = Invitation.parse(address)
-                        val registration = model.client.serverInfo(link.server).registration
-                        address = link.server
-                        invitation = link.code
-                        policy = registration
-                        info = "Confirm the server above before sharing your photos."
-                    }
-                },
+        } else {
+            Text(info.ifEmpty { "Use the server your community shared with you." })
+            OutlinedTextField(
+                address,
+                ::enterAddress,
+                Modifier.fillMaxWidth(),
+                label = { Text("Server URL or invitation link") },
+                placeholder = { Text("https://photos.example.org") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                singleLine = true,
                 enabled = !model.busy,
-            ) { Text("Review invitation") }
-            return@Column
+            )
+            if (model.device.supportsScan) {
+                TextButton(
+                    onClick = { model.launch { model.device.scan()?.let(::enterAddress) } },
+                    enabled = !model.busy,
+                ) {
+                    Icon(Icons.Rounded.QrCodeScanner, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Scan server or invitation")
+                }
+            }
+            if ("/join#" in address) {
+                Text("Check your invitation link.", color = MaterialTheme.colorScheme.error)
+                return@Column
+            }
         }
         if (policy == "closed") {
             Text("Ask your server administrator to create your account.")
@@ -285,6 +312,7 @@ private fun SignIn(model: Community, initialAddress: String) {
                             )
                             info = if (result == RegistrationResult.CREATED) "Account created. Sign in to continue."
                                 else "Request sent. Wait for approval before signing in."
+                            creating = false
                             policy = null
                             invitation = ""
                         }
@@ -295,17 +323,12 @@ private fun SignIn(model: Community, initialAddress: String) {
                     (policy == null || profile.shareLocality != null) && (policy != "invite" || invitation.isNotBlank()),
             ) { Text(if (policy == null) "Sign in" else "Register", fontWeight = FontWeight.Bold) }
         }
-        TextButton(
-            onClick = {
-                if (policy != null) {
-                    policy = null
-                    info = ""
-                } else {
-                    model.launch { policy = model.client.serverInfo(address).registration }
-                }
-            },
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-            enabled = !model.busy && address.isNotBlank(),
-        ) { Text(if (policy == null) "Create an account" else "Back to sign in") }
+        if (!creating) {
+            TextButton(
+                onClick = { creating = true },
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                enabled = !model.busy && address.isNotBlank(),
+            ) { Text("Create an account") }
+        }
     }
 }

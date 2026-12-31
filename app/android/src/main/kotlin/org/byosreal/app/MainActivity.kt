@@ -85,7 +85,10 @@ class MainActivity : ComponentActivity(), Device {
             assets.open(name).use { BitmapFactory.decodeStream(it).asImageBitmap() }
         }
         setContent {
-            ByosApp(client, this, address, foreground && camera == null, brand = brand) { back ->
+            ByosApp(client, this, address, foreground && camera == null, brand = brand, onAddressHandled = {
+                address = ""
+                setIntent(Intent())
+            }) { back ->
                 BackHandler(enabled = camera == null, onBack = back)
             }
             camera?.let { continuation ->

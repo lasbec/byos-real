@@ -36,7 +36,9 @@ Gradle 8.14.3. Point `ANDROID_HOME` at the SDK. From `app/` run these commands.
 - On a device, enter the server URL, scan the operator's QR code or share the invitation as plain text.
   Opening an HTTPS invitation in the browser also offers an Android link for the installed app.
   If another account is active, sign out to review the incoming invitation.
-  Confirm the origin before creating an account. Allow camera access for capture and notifications for reminders.
+  Invitations open Create account. Confirm the displayed server before registering, or choose
+  **Already registered? Log in** to sign in on that server without using the invitation.
+  Allow camera access for capture and notifications for reminders.
 
 The fullscreen ZXing scanner uses a portrait SurfaceView and requests continuous autofocus on the rear camera.
 On a Fairphone 6 with /e/OS, check that the preview and frame are upright. Move from a distant object to a server

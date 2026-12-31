@@ -55,7 +55,10 @@ class ScreenIntegrationTest {
             override val supportsScan = true
             override suspend fun scan() = scans.removeAt(0)
         }
-        val engine = MockEngine { error("Scan should wait for confirmation") }
+        val engine = MockEngine { request ->
+            check(request.url.toString() == "https://home.test/api/v1/server")
+            respond("""{"registration":"invite"}""")
+        }
         val client = ByosClient(engine)
         try {
             ui.setContent { ByosApp(client, scanner, foreground = false, darkTheme = false, brand = previewBrand()) }
@@ -66,8 +69,11 @@ class ScreenIntegrationTest {
             ui.waitForIdle()
             ui.onNodeWithText("https://home.test").assertExists()
             scan.performScrollTo().performClick()
-            waitFor("Review invitation")
-            ui.onNodeWithText("https://home.test/join#code").assertExists()
+            waitFor("Register")
+            ui.onNodeWithText("Create account").assertExists()
+            ui.onNodeWithText("https://home.test").assertExists()
+            ui.onNodeWithText("code").assertExists()
+            check(engine.requestHistory.size == 1)
         } finally {
             client.close()
             engine.close()
@@ -92,10 +98,9 @@ class ScreenIntegrationTest {
                     }
                 }
             }
-            ui.onNodeWithText("Review invitation").performScrollTo().performClick()
             waitFor("Server unavailable. Try again.")
-            ui.onNodeWithText("Review invitation").performScrollTo().performClick()
-            waitFor("Back to sign in")
+            ui.onNodeWithText("Retry").performScrollTo().performClick()
+            waitFor("Register")
             ui.onNodeWithText("code").performScrollTo().assertIsDisplayed()
             ui.onNode(hasSetTextAction() and hasText("Username")).performScrollTo().performTextInput("alice")
             val password = ui.onNode(hasSetTextAction() and hasText("Password"))
@@ -165,9 +170,9 @@ class ScreenIntegrationTest {
             ui.onNode(hasSetTextAction() and hasText("Username")).performTextInput("previous")
             ui.onNode(hasSetTextAction() and hasText("Password")).performTextInput("previous password")
             ui.runOnIdle { address.value = "$server/join#example" }
-            ui.onNodeWithText("Review invitation").performClick()
-            waitFor("Back to sign in")
-            ui.onNodeWithText("Back to sign in").performScrollTo().performClick()
+            waitFor("Register")
+            ui.onNodeWithText(server).assertExists()
+            ui.onNodeWithText("Already registered? Log in").performScrollTo().performClick()
             waitFor("Create an account")
             ui.onNodeWithText("previous").assertDoesNotExist()
             ui.onNode(hasSetTextAction() and hasText("Username")).performTextInput("screen")
