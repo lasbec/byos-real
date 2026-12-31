@@ -208,6 +208,7 @@ func (s *server) mountAdmin(mux *http.ServeMux) {
 	}, false)))
 }
 
+type pendingMember struct{ Name string }
 type adminMember struct {
 	InvitationRight string
 	Name            string
@@ -235,7 +236,7 @@ type adminPage struct {
 	RealMojis   []string
 	Host        string
 	Invitations adminList[invitation]
-	Pending     []string
+	Pending     adminList[pendingMember]
 	Error       string
 	Members     adminList[adminMember]
 	MemberCount int
@@ -274,14 +275,8 @@ func (s *server) renderAdmin(w http.ResponseWriter, r *http.Request) error {
 		if err != nil {
 			return err
 		}
-		pending, err := s.db.Query(ctx, "SELECT name FROM members WHERE pending ORDER BY name")
-		if err != nil {
-			return err
-		}
-		page.Pending, err = pgx.CollectRows(pending, pgx.RowTo[string])
-		if err != nil {
-			return err
-		}
+		page.Pending, err = adminRows[pendingMember](ctx, s.db, filters, "pending", `
+ SELECT name FROM members WHERE pending AND strpos(lower(name), lower($1))>0 ORDER BY name LIMIT $2 OFFSET $3`)
 	case "moderation":
 		page.Posts, err = adminRows[moderatedPost](ctx, s.db, filters, "posts", `
  SELECT id::text,author,day::text,title,excuse,late FROM posts JOIN prompts ON start_at=prompt WHERE strpos(lower(author), lower($1))>0

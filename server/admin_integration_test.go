@@ -87,6 +87,47 @@ func TestAdminPages(t *testing.T) {
 	}
 }
 
+func TestAdminPendingPages(t *testing.T) {
+	s := &server{db: testDatabase(t), media: t.TempDir(), now: time.Now}
+	ctx := t.Context()
+	if err := s.initializeSettings(ctx); err != nil {
+		t.Fatal(err)
+	}
+	_, err := s.db.Exec(ctx, `
+ INSERT INTO members(name,password_hash,pending) SELECT 'waiting_'||n,'unused',true FROM generate_series(100,126)n;
+ INSERT INTO members(name,password_hash,pending) VALUES ('another','unused',true);`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	visit := adminBrowser(t, s)
+	first := visit("/admin?view=members&q=Waiting&members=2", nil, 200)
+	if strings.Count(first, `value="accept"`) != 25 || !strings.Contains(first, "waiting_124") ||
+		strings.Contains(first, "waiting_125") || strings.Contains(first, "another") ||
+		!strings.Contains(first, `href="/admin?members=2&amp;pending=2&amp;q=Waiting&amp;view=members#pending">Next`) {
+		t.Fatal("wrong first page of pending accounts")
+	}
+	const path = "/admin?members=2&pending=2&q=Waiting&view=members"
+	second := visit(path, nil, 200)
+	if strings.Count(second, `value="accept"`) != 2 || !strings.Contains(second, "waiting_125") ||
+		!strings.Contains(second, "waiting_126") || strings.Contains(second, "pending=3") {
+		t.Fatal("wrong second page of pending accounts")
+	}
+	for action, name := range map[string]string{"accept": "waiting_125", "decline": "waiting_126"} {
+		if target := visit(path, url.Values{"action": {action}, "name": {name}}, 303); target != path {
+			t.Fatalf("lost page after %s: %q", action, target)
+		}
+	}
+	empty := visit(path, nil, 200)
+	if strings.Contains(empty, `value="accept"`) ||
+		!strings.Contains(empty, `href="/admin?members=2&amp;pending=1&amp;q=Waiting&amp;view=members#pending">← Previous`) {
+		t.Fatal("cannot return from emptied page")
+	}
+	members := visit("/admin?view=members", nil, 200)
+	if !strings.Contains(members, "waiting_125") || strings.Contains(members, "waiting_126") {
+		t.Fatal("wrong accounts after approval and decline")
+	}
+}
+
 func TestAdminModeratesIndividualReplies(t *testing.T) {
 	db := testDatabase(t)
 	ctx := t.Context()

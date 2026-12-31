@@ -74,18 +74,19 @@
           </form>
         </details>
       </section>
-      {{if .Pending}}<section id="access">
+      {{if or .Pending.Items .Pending.Previous}}<section id="pending">
         <h2>Waiting for approval</h2>
-        {{range .Pending}}
+        {{range .Pending.Items}}
         <form class="row" method="post">
-          <input type="hidden" name="name" value="{{.}}">
-          <span class="name">{{.}}</span>
+          <input type="hidden" name="name" value="{{.Name}}">
+          <span class="name">{{.Name}}</span>
           <div class="buttons">
             <button name="action" value="accept">Approve</button>
             <button class="quiet" name="action" value="decline">Decline</button>
           </div>
         </form>
-        {{end}}
+        {{else}}<p>No pending accounts on this page.</p>{{end}}
+        {{template "pages" .Pending}}
       </section>{{end}}
     </div>
     {{template "invitations" .}}
