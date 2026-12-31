@@ -111,6 +111,7 @@ func (s *server) mountAdmin(mux *http.ServeMux) {
 		return
 	}
 	admin := &adminSession{now: s.now}
+	s.mountUpdates(mux, admin)
 	mux.HandleFunc("GET /admin/htmx.min.js", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFileFS(w, r, assets, "admin/htmx.min.js")
 	})
@@ -230,6 +231,7 @@ type moderatedReply struct {
 	ID, Author, Recipient, Text, Sent, Emoji, Selfie string
 }
 type adminPage struct {
+	Updates     bool
 	InviteCaps  inviteOptions
 	SignedIn    bool
 	View        string
@@ -304,6 +306,7 @@ func (s *server) renderAdmin(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 		err = s.storageUsage(ctx, &page)
+		page.Updates = os.Getenv("UPDATE_SOCKET") != ""
 	}
 	if err != nil {
 		return err

@@ -52,7 +52,7 @@ The server health check reads the current registration policy from PostgreSQL. I
 
 ## Compose maintenance
 
-Use Bash, GNU coreutils, cmp, jq and Docker Compose with the supplied configuration. Keep settings in `.env`.
+Use Bash, GNU coreutils, grep, cmp, jq, util-linux flock and Docker Compose. Keep settings in `.env`.
 Use the same `COMPOSE_PROJECT_NAME` and port settings as the running server. Avoid concurrent maintenance or
 deployments. Check available space on the backup device and Docker host first.
 
@@ -91,6 +91,40 @@ already have committed. Recover with the pre-update version in a fresh project u
 Check syntax with `bash -n snapshot.sh && bash -n update.sh && bash -n test-snapshot.sh`. Run `./test-snapshot.sh`
 to test an update and recovery with temporary Compose projects and a local registry. It also needs OpenSSL,
 curl, GNU sed and Python 3 with Pillow.
+
+### Enable browser updates on Linux
+
+Over SSH, install Python 3.10+, systemd, Docker Buildx and the Compose maintenance tools above. Use one trusted
+server directory per project. The service runs as root with Docker access. Only trusted operators may write
+this checkout, its configuration and the backup location. Keep the admin key and project settings in .env.
+For private images authenticate root with GHCR. Use a release that includes the dashboard and build label.
+
+As root, from the existing server directory, obtain the matching scripts, service and Compose files from
+this checkout. Preserve .env, the Compose project name and the original source for recovery. Set WorkingDirectory
+in the installed unit to this absolute server directory and the last ExecStart argument to a private, existing
+backup directory. If you normally export COMPOSE_PROJECT_NAME, set it in the unit with Environment= too.
+
+```sh
+install -m 644 byosreal-update.service /etc/systemd/system/
+editor /etc/systemd/system/byosreal-update.service
+systemctl daemon-reload
+systemctl enable --now byosreal-update.service
+systemctl status byosreal-update.service
+cp compose.updater.yaml.example compose.updater.yaml
+./update.sh /mnt/backups/byosreal/first-upgrade
+```
+
+Adjust the example backup path. This CLI upgrade also works from source builds. The overlay mounts only the
+service socket directory read-only into the API. Never mount the Docker socket. Keep the state directory private
+(mode 0700). Use the same overlay after compose.release.yaml for manual Compose commands and set BYOS_TAG=run-N
+to the installed build before recreating the server. Keep any Caddy overlay last. Both update paths lock the
+server directory with flock. Leave the service running during updates.
+
+In Overview, review the installed build and last successful registry check. The service checks hourly and on
+request. Confirm the offered run number to install that exact tag. After the interruption, sign back in to see
+the result and backup location. For failures use `journalctl -u byosreal-update.service` on the VPS and follow
+the recovery steps above. Keep the backup containing SHA256SUMS until recovery is verified. Manage retention
+manually. Test the service with `python3 -B -m unittest test_updater`.
 
 ## Browser administration
 

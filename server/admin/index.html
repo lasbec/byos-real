@@ -178,6 +178,22 @@
     <span>Saved posts<strong>{{.Count}}</strong></span>
     <span>Photo storage<strong>{{.Storage}}</strong><small>{{.FreeSpace}}</small></span>
   </div>
+  {{if .Updates}}
+  <section id="updates">
+    <h2>Server updates</h2>
+    <div class="stack" aria-live="polite">
+      <p id="build">Reading installed build…</p>
+      <p id="result" hidden></p>
+      <p id="update-status" role="status"></p>
+      <div class="buttons">
+        <button id="check" class="quiet" disabled>Check for updates</button>
+        <button id="install" hidden></button>
+        <a id="signin" href="/admin?expired=1#updates" hidden>Sign in to view update result</a>
+      </div>
+    </div>
+    <script src="/admin/updates.js" defer></script>
+  </section>
+  {{end}}
   {{if .LowSpace}}
   <p role="alert">Photo storage is running low. Free up space or expand the volume before uploads fail.</p>
   {{end}}
