@@ -6,7 +6,8 @@ COPY *.go ./
 COPY migrations ./migrations
 COPY admin ./admin
 ARG TARGETARCH
-RUN CGO_ENABLED=0 GOARCH=$TARGETARCH go build -p 2 -trimpath -o /byosreal .
+ARG VERSION=dev
+RUN CGO_ENABLED=0 GOARCH=$TARGETARCH go build -p 2 -trimpath -ldflags "-X main.version=$VERSION" -o /byosreal .
 RUN mkdir -m 700 /media-store
 
 FROM alpine:3.23

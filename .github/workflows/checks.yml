@@ -1,17 +1,33 @@
 name: Publish app
 on:
   workflow_dispatch:
+    inputs:
+      bump:
+        description: Release increment
+        type: choice
+        required: true
+        options: [Major, Minor, Patch]
+
+env:
+  BUMP: ${{ inputs.bump }}
 
 permissions:
   contents: read
 
+concurrency:
+  group: publish-android-main
+  queue: max
+
 jobs:
   tests:
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - run: python3 -B -m unittest discover .github
       - uses: actions/setup-go@v6
         with:
           go-version-file: server/go.mod
@@ -38,11 +54,21 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 7
+      - name: Select Android version
+        id: version
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/release.py prepare-android
       - name: Build release APK
-        if: github.ref == 'refs/heads/main'
-        run: gradle -p app/android assembleRelease "-PandroidVersionCode=$((GITHUB_RUN_NUMBER + 1))"
+        if: steps.version.outputs.version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gradle -p app/android assembleRelease "-PandroidVersionCode=$((GITHUB_RUN_NUMBER + 1))" \
+            "-PandroidVersionName=$VERSION"
       - name: Sign release APK
-        if: github.ref == 'refs/heads/main'
+        if: steps.version.outputs.version
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -61,53 +87,31 @@ jobs:
             --out "$RUNNER_TEMP/byos-real.apk" "$RUNNER_TEMP/byos-real-aligned.apk"
           "$build_tools/apksigner" verify "$RUNNER_TEMP/byos-real.apk"
       - uses: actions/upload-artifact@v6
-        if: github.ref == 'refs/heads/main'
+        if: steps.version.outputs.version
         with:
           name: android-release
-          path: ${{ runner.temp }}/byos-real.apk
+          path: |
+            ${{ runner.temp }}/byos-real.apk
+            ${{ runner.temp }}/byos-real.json
           if-no-files-found: error
           overwrite: true
           retention-days: 7
 
   publish-android:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && needs.tests.outputs.version
     needs: tests
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    concurrency:
-      group: publish-android-main
-      queue: max
     steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
           name: android-release
+          path: ${{ runner.temp }}
       - name: Publish APK on GitHub Releases
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          tag="android-main-$GITHUB_RUN_NUMBER"
-          releases=$(gh api --paginate 'repos/{owner}/{repo}/releases?per_page=100' \
-            --jq '.[] | select(.tag_name | test("^android-main-[0-9]+$")) | [.tag_name, .draft] | @tsv')
-          latest=true
-          draft_exists=false
-          while IFS=$'\t' read -r release_tag is_draft; do
-            if [[ "$release_tag" == "$tag" ]]; then
-              if [[ "$is_draft" == false ]]; then
-                exit 0
-              fi
-              draft_exists=true
-            elif [[ "$is_draft" == false ]] && (( ${release_tag#android-main-} > GITHUB_RUN_NUMBER )); then
-              latest=false
-            fi
-          done <<< "$releases"
-
-          if [[ "$draft_exists" == false ]]; then
-            gh release create "$tag" --draft --target "$GITHUB_SHA" \
-              --title "Android main build $GITHUB_RUN_NUMBER" \
-              --notes "Built from $GITHUB_SHA (Android version code $((GITHUB_RUN_NUMBER + 1)))."
-          fi
-          gh release upload "$tag" byos-real.apk --clobber
-          gh release edit "$tag" --draft=false --latest="$latest"
+        run: python3 .github/release.py publish-android

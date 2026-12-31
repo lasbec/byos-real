@@ -74,11 +74,12 @@ the next 30 prompts. Sign out to remove the saved session and cancel reminders b
 ## Android downloads
 
 - [Download the latest APK from main](https://github.com/lasbec/byos-real/releases/latest/download/byos-real.apk).
-- Find older APKs under the `android-main-*` tags on the [Releases page](https://github.com/lasbec/byos-real/releases).
+- Find [earlier APKs](https://github.com/lasbec/byos-real/releases) under `android-vX.Y.Z` or `android-main-*`.
 
 `Publish app` publishes after the unit tests, Android lint and APK builds pass in a manual run on `main`.
-Version codes equal the workflow run number plus one. Retries reuse a draft or leave a published release intact.
-Only a higher run number advances the latest APK. Keep the workflow filename and Android tag prefix unchanged.
+Version codes equal the workflow run number plus one. Keep the workflow filename, release titles and tags intact.
+Only a higher run number advances the latest APK. The signed APK and `byos-real.json` share a release.
+The JSON lists `version`, `versionCode` and `apiVersions`. Update the API list in `.github/release.py` with the app.
 Install newer builds over a release signed with the same key. Switching from an APK signed with a different key
 requires uninstalling it first, which removes the local app data.
 

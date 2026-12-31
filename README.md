@@ -25,7 +25,13 @@ PostgreSQL and checks the Kotlin client and Compose UI against a temporary HTTPS
 includes setup. Both commands use GNU Make and GNU timeout. The extended suite additionally needs Node.js with
 npx and the prerequisites in [app/README.md](app/README.md). It requires no emulator or real photos.
 
-Open GitHub Actions, select a workflow and choose **Run workflow**. All workflows start manually.
+## Releases
+
+Open GitHub Actions, select a workflow and choose **Run workflow**. Select **Major** for breaking changes,
+**Minor** for compatible features or **Patch** for compatible fixes. Each component starts at 0.1.0, then
+increments its own last published version. Check [Unreleased](CHANGELOG.md) for recommended increments.
+If publication stops after reserving a version, retry the same run. A different build cannot claim that version.
+Test version selection and retries locally with Python 3 using `python3 -B -m unittest discover .github`.
 
 - [Publish app](.github/workflows/checks.yml) runs both suites, builds a debug APK and runs Android lint.
   On `main` it also signs and publishes the [Android release](app/README.md#android-downloads).

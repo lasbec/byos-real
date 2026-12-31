@@ -49,6 +49,10 @@ integration, verify the app against a configured server.
 
 ## Commits and Pull Requests
 
+When finishing a ticket, report a recommended bump for each affected release and add a short entry with that
+bump under the matching App or Server heading in `CHANGELOG.md` under Unreleased. Use Major for breaking changes,
+Minor for backward-compatible features and Patch for backward-compatible fixes.
+
 Commit completed work autonomously after the relevant checks pass. Include only changes made for the current task and
 keep the user's existing changes out of those commits. Use short, imperative English commit subjects such as
 `Document server configuration`.

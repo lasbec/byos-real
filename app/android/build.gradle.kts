@@ -13,7 +13,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = providers.gradleProperty("androidVersionCode").map(String::toInt).getOrElse(1)
-        versionName = "0.1.0"
+        versionName = providers.gradleProperty("androidVersionName").getOrElse("0.1.0")
     }
     sourceSets["main"].java.srcDir("../src/commonMain/kotlin")
     sourceSets["main"].assets.srcDirs("../brand", "../../design/fonts")
