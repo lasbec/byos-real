@@ -6,7 +6,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
-import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
 import io.ktor.http.HttpMethod
@@ -29,7 +28,7 @@ class RealMojiTest {
             override fun schedule(prompts: List<Prompt>) = Unit
         }
         var saved = ""
-        val engine = MockEngine { request ->
+        val engine = v1Engine { request ->
             when (request.url.encodedPath) {
                 "/api/v1/updates" -> respond(
                     """{"current":{"start":1,"deadline":2},"upcoming":[],"unlocked":false,"posts":[]}""",

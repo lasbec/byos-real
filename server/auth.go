@@ -38,6 +38,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/photos/{id}/replies", s.handle(s.reply, true))
 	mux.HandleFunc("GET /api/v1/replies/{replyId}", s.handle(s.reaction, true))
 	mux.HandleFunc("DELETE /api/v1/replies/{replyId}", s.handle(s.deleteReply, true))
+	mux.HandleFunc("GET /api", s.handle(discover, false))
 	mux.HandleFunc("GET /api/v1/server", s.handle(s.info, false))
 	mux.HandleFunc("POST /api/v1/registrations", s.handle(s.register, false))
 	mux.HandleFunc("GET /api/v1/people", s.handle(s.search, true))
@@ -61,6 +62,10 @@ func (s *server) routes() http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		mux.ServeHTTP(w, r)
 	})
+}
+
+func discover(w http.ResponseWriter, _ *http.Request, _ string) error {
+	return respond(w, 200, map[string]any{"apiVersions": []int{1}, "capabilities": []string{}})
 }
 
 func readJSON(w http.ResponseWriter, r *http.Request, limit int64, dst any) error {

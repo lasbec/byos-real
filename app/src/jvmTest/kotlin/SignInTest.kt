@@ -32,7 +32,7 @@ class SignInTest {
 
     @Test
     fun pastedInvitationRespectsApprovalWithoutSharingTheCode() {
-        val engine = MockEngine { request ->
+        val engine = v1Engine { request ->
             assertEquals("new.test", request.url.host)
             assertEquals(8443, request.url.port)
             assertEquals("", request.url.fragment)
@@ -72,7 +72,7 @@ class SignInTest {
     fun failedAutomaticLoginRetriesOnlySignIn() {
         var registrations = 0
         var logins = 0
-        val engine = MockEngine { request ->
+        val engine = v1Engine { request ->
             when (request.url.encodedPath) {
                 "/api/v1/server" -> respond("""{"registration":"invite"}""")
                 "/api/v1/registrations" -> {
@@ -113,7 +113,7 @@ class SignInTest {
 
     @Test
     fun closedRegistrationStillOffersLoginForThatServer() {
-        val engine = MockEngine { request ->
+        val engine = v1Engine { request ->
             assertEquals("https://closed.test/api/v1/server", request.url.toString())
             respond("""{"registration":"closed"}""")
         }
@@ -126,7 +126,7 @@ class SignInTest {
                 waitFor("Create an account")
                 ui.onNodeWithText("https://closed.test").assertExists()
                 field("Invitation code").assertDoesNotExist()
-                assertEquals(1, engine.requestHistory.size)
+                assertEquals(2, engine.requestHistory.size)
             }
         } finally {
             engine.close()
@@ -145,7 +145,7 @@ class SignInTest {
             }
         }
         var invalid = false
-        val engine = MockEngine { request ->
+        val engine = v1Engine { request ->
             when (request.url.encodedPath) {
                 "/api/v1/session" -> if (invalid) respond("", HttpStatusCode.Unauthorized)
                     else respond("""{"token":"private"}""")

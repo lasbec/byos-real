@@ -13,6 +13,9 @@ ByosReal is an English-language monorepo for a mobile photo-sharing app with a b
 Document externally visible changes in `api/` and update both implementations when they are affected. Keep server
 implementation details out of the public interface so other implementations can conform to it.
 
+Call out breaking API changes and app features requiring newer server capabilities in release notes.
+Include the overlap period and any required operator action.
+
 ## Documentation
 
 Edit `AGENTS.md` or `CONCEPT.md` only when the user explicitly requests changes to that file. Keep `AGENTS.md` within

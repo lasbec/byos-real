@@ -11,7 +11,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.http.HttpStatusCode
@@ -57,7 +56,7 @@ class ScreenIntegrationTest {
             override val supportsScan = true
             override suspend fun scan() = scans.removeAt(0)
         }
-        val engine = MockEngine { request ->
+        val engine = v1Engine { request ->
             check(request.url.toString() == "https://home.test/api/v1/server")
             respond("""{"registration":"invite"}""")
         }
@@ -75,7 +74,7 @@ class ScreenIntegrationTest {
             ui.onNodeWithText("Create account").assertExists()
             ui.onNodeWithText("https://home.test").assertExists()
             ui.onNodeWithText("code").assertExists()
-            check(engine.requestHistory.size == 1)
+            check(engine.requestHistory.size == 2)
         } finally {
             client.close()
             engine.close()
@@ -85,7 +84,7 @@ class ScreenIntegrationTest {
     @Test
     fun reviewAnInvitationAfterReconnectingOnASmallScreen() {
         var requests = 0
-        val engine = MockEngine { request ->
+        val engine = v1Engine { request ->
             check(request.url.host == "home.test" && request.url.encodedPath == "/api/v1/server")
             if (++requests == 1) respond("", HttpStatusCode.ServiceUnavailable)
             else respond("""{"registration":"invite"}""")
@@ -131,7 +130,7 @@ class ScreenIntegrationTest {
     @Test
     fun chooseAnExcuseAfterTheDeadline() {
         var selected = ""
-        val engine = MockEngine { request ->
+        val engine = v1Engine { request ->
             when (request.url.encodedPath) {
                 "/api/v1/session" -> respond("""{"token":"test"}""")
                 "/api/v1/updates" -> respond(

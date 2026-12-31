@@ -1,7 +1,6 @@
 package byosreal
 
 import androidx.compose.ui.graphics.ImageBitmap
-import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -32,7 +31,7 @@ class CommunityTest {
                 override suspend fun decode(jpeg: ByteArray, maxDimension: Int): ImageBitmap = error("No preview")
                 override fun schedule(prompts: List<Prompt>) = Unit
             }
-            val engine = MockEngine { request ->
+            val engine = v1Engine { request ->
                 when (request.url.segments.last()) {
                     "session" -> respond("""{"token":"test"}""")
                     "updates" -> respond(
@@ -85,8 +84,8 @@ class CommunityTest {
     fun scheduleChangesInvalidateUnsentPhotosAndSignOutClearsPrivateData() = runTest {
         var current = 10
         var unavailable = false
-        val engine = MockEngine { request ->
-            if (unavailable) return@MockEngine respond("", HttpStatusCode.ServiceUnavailable)
+        val engine = v1Engine { request ->
+            if (unavailable) return@v1Engine respond("", HttpStatusCode.ServiceUnavailable)
             when (request.url.segments.last()) {
                 "session" -> respond("""{"token":"test"}""")
                 "updates" -> respond(
@@ -152,7 +151,7 @@ class CommunityTest {
     @Test
     fun manualRefreshReplacesMemoriesWhilePollingKeepsEarlierPages() = runTest {
         var retained = 31
-        val engine = MockEngine { request ->
+        val engine = v1Engine { request ->
             when (request.url.segments.last()) {
                 "session" -> respond("""{"token":"test"}""")
                 "updates" -> respond(
@@ -203,7 +202,7 @@ class CommunityTest {
         val id = "12345678-1234-1234-1234-123456789012"
         var offline = true
         var revoked = false
-        val engine = MockEngine { request ->
+        val engine = v1Engine { request ->
             when {
                 revoked -> respond("", HttpStatusCode.Unauthorized)
                 request.url.segments.last() == "session" -> respond("""{"token":"test"}""")

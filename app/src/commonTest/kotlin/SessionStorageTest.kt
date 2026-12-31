@@ -1,6 +1,5 @@
 package byosreal
 
-import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -21,7 +20,7 @@ class SessionStorageTest {
         }
         var offline = false
         var invalid = false
-        val engine = MockEngine { request ->
+        val engine = v1Engine { request ->
             assertEquals("home.test", request.url.host)
             if (request.url.segments.last() == "session") {
                 respond("""{"token":"bound"}""")

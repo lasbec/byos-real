@@ -5,6 +5,16 @@
 Use one server at a time. Discard local credentials, photos and reminders on logout or HTTP 401.
 Suspending an account permanently invalidates its current sessions. Unsuspending requires a new sign-in.
 
+Before submitting credentials or resuming a session, GET `/api` without authorization on the selected HTTPS origin.
+A 200 response lists positive integer `apiVersions` and optional string `capabilities` (default empty). Use the
+highest common version under `/api/vN`. Ignore unknown capabilities and hide unadvertised extensions. The v1
+baseline includes the existing versioned operations. Only on 404, accept a valid `GET /api/v1/server` registration
+policy as v1 with no extensions. Report failed checks separately from a valid list with no common version. In the
+latter case send no account requests. Update the older client or ask the operator to update the server.
+
+For each breaking change, publish its replacement version and support both versions for at least 90 days after
+compatible app and server releases are available. Announce the retirement date and required actions in release notes.
+
 Send JSON bodies as one UTF-8 document with `Content-Type: application/json`. The maximum body sizes are 4 KiB
 for registration and sign-in, 8 KiB for a profile edit and 16 KiB for a comment. Malformed requests return 400.
 

@@ -1,6 +1,5 @@
 package byosreal
 
-import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -24,7 +23,7 @@ class ByosClientTest {
     @Test
     fun keepsOneSessionAndDropsStateOnRevocation() = runTest {
         var requests = 0
-        val engine = MockEngine { request ->
+        val engine = v1Engine { request ->
             assertEquals("one.test", request.url.host)
             if (requests > 0) assertEquals("Bearer value", request.headers[HttpHeaders.Authorization])
             when (requests++) {
@@ -53,7 +52,7 @@ class ByosClientTest {
         val headers = headersOf(HttpHeaders.ETag, tag)
         val snapshot = """{"current":{"start":1,"deadline":121},"upcoming":[],"unlocked":false,"posts":[]}"""
         var requests = 0
-        val engine = MockEngine { request ->
+        val engine = v1Engine { request ->
             val validator = request.headers[HttpHeaders.IfNoneMatch]
             when (requests++) {
                 0, 4 -> {
@@ -88,7 +87,7 @@ class ByosClientTest {
 
     @Test
     fun rejectsInvalidUsernamesAndCountsPasswordBytesBeforeRegistration() = runTest {
-        val engine = MockEngine { request ->
+        val engine = v1Engine { request ->
             assertEquals("registrations", request.url.segments.last())
             respond("", HttpStatusCode.Created)
         }
@@ -103,7 +102,7 @@ class ByosClientTest {
 
     @Test
     fun refusesInsecureOriginsAndRedirects() = runTest {
-        val engine = MockEngine { request ->
+        val engine = v1Engine { request ->
             assertEquals("one.test", request.url.host)
             respond("", HttpStatusCode.TemporaryRedirect, headersOf(HttpHeaders.Location, "https://two.test/"))
         }

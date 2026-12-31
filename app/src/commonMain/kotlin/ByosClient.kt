@@ -9,6 +9,7 @@ import io.ktor.client.plugins.timeout
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
+import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.client.request.request
@@ -28,6 +29,7 @@ import io.ktor.http.encodedPath
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -61,6 +63,19 @@ data class Updates(
 
 @Serializable
 data class ServerInfo(val registration: String)
+
+@Serializable
+internal data class Discovery(val apiVersions: Set<Int>, val capabilities: Set<String> = emptySet()) {
+    init {
+        require(apiVersions.isNotEmpty() && apiVersions.all { it > 0 })
+    }
+
+    fun negotiate(supported: Set<Int> = setOf(1)): Int =
+        apiVersions.intersect(supported).maxOrNull() ?: throw IncompatibleApi(apiVersions.min() > supported.max())
+}
+
+class IncompatibleApi(val updateApp: Boolean) : Exception()
+class DiscoveryFailure(cause: Throwable) : Exception(cause)
 
 @Serializable
 private data class Registration(val username: String, val password: String, val invitation: String,
@@ -137,6 +152,7 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
     }
     private val json = Json { ignoreUnknownKeys = true }
     private val lock = Mutex()
+    private var capabilities = emptySet<String>()
     private var base: String? = null
     private var session: Session? = null
 
@@ -148,7 +164,7 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
 
     suspend fun resume(saved: SavedSession): Updates = lock.withLock {
         check(session == null)
-        base = origin(saved.address) + "/api/v1"
+        base = connect(saved.address)
         session = Session(saved.token)
         try {
             refreshLocked()
@@ -170,10 +186,44 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
         send("invitations/${resourceId(id)}", HttpMethod.Delete)
     }
 
+    fun supports(feature: String) = feature in capabilities
+
+    private suspend fun publicInfo(endpoint: String): ServerInfo {
+        val response = http.get("$endpoint/server")
+        if (response.status.value != 200) throw ApiError(response.status.value)
+        return json.decodeFromString<ServerInfo>(response.bodyAsText()).also {
+            check(it.registration in setOf("invite", "open", "approval", "closed"))
+        }
+    }
+
+    private suspend fun discover(address: String): Pair<Discovery, ServerInfo?> = try {
+        val response = http.get("$address/api")
+        when (response.status.value) {
+            200 -> json.decodeFromString<Discovery>(response.bodyAsText()) to null
+            404 -> Discovery(setOf(1)) to publicInfo("$address/api/v1")
+            else -> error("Discovery returned HTTP ${response.status.value}")
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        throw DiscoveryFailure(error)
+    }
+
+    suspend fun serverVersions(server: String): Set<Int> = discover(origin(server)).first.apiVersions
+
+    private suspend fun connect(server: String): String {
+        val address = origin(server)
+        val discovery = discover(address).first
+        val version = discovery.negotiate()
+        capabilities = discovery.capabilities
+        return "$address/api/v$version"
+    }
+
     suspend fun serverInfo(server: String): ServerInfo = lock.withLock {
         check(session == null)
-        val response = send("server", endpoint = origin(server) + "/api/v1")
-        json.decodeFromString<ServerInfo>(response.bodyAsText())
+        val address = origin(server)
+        val (discovery, legacy) = discover(address)
+        legacy ?: publicInfo("$address/api/v${discovery.negotiate()}")
     }
 
     suspend fun register(
@@ -190,14 +240,14 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
             username, password, invitation, profile.displayName, profile.bio, profile.firstCamera,
             requireNotNull(profile.shareLocality),
         ))
-        val response = send("registrations", HttpMethod.Post, body, origin(server) + "/api/v1")
+        val response = send("registrations", HttpMethod.Post, body, connect(server))
         if (response.status.value == 202) RegistrationResult.PENDING else RegistrationResult.CREATED
     }
 
     suspend fun signIn(server: String, username: String, password: String): Updates = lock.withLock {
         check(session == null) { "Sign out before switching servers" }
         require(usernamePattern.matches(username))
-        base = origin(server) + "/api/v1"
+        base = connect(server)
         try {
             val response = send("session", HttpMethod.Post, json.encodeToString(Credentials(username, password)))
             val authenticated = json.decodeFromString<Session>(response.bodyAsText())
@@ -411,6 +461,7 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
         updatesTag = null
         updates = null
         session = null
+        capabilities = emptySet()
         base = null
     }
 

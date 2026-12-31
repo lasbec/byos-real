@@ -1,6 +1,5 @@
 package byosreal
 
-import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.headersOf
 import kotlin.test.Test
@@ -17,7 +16,7 @@ class MemoryDownloadTest {
         val file = MemoryDownload(memory, MemorySelection.MONTH)
         assertEquals("memories_2026_01.zip", file.name)
         assertEquals("2026_01_01_${id}_rear.jpg", MemoryDownload(memory, MemorySelection.REAR).name)
-        val engine = MockEngine { request ->
+        val engine = v1Engine { request ->
             when (request.url.segments.last()) {
                 "session" -> respond("""{"token":"test"}""")
                 "updates" -> respond(
