@@ -50,11 +50,30 @@ Use the same file flags for subsequent commands. Use `docker compose ps` to chec
 The server health check reads the current registration policy from PostgreSQL. Inspect failures with
 `docker compose logs server`.
 
-## Compose backup and recovery
+## Compose maintenance
 
 Use Bash, GNU coreutils, cmp, jq and Docker Compose with the supplied configuration. Keep settings in `.env`.
-Use the same `COMPOSE_PROJECT_NAME` as the running server for backups. Avoid concurrent maintenance or deployments.
-Check available space on the backup device and Docker host first.
+Use the same `COMPOSE_PROJECT_NAME` and port settings as the running server. Avoid concurrent maintenance or
+deployments. Check available space on the backup device and Docker host first.
+
+### Update the server
+
+Run `./update.sh /mnt/backups/byos-$(date +%F-%H%M%S)` with both services running. Use a new private backup
+directory as described below. Keep the current source checkout or pinned image version for recovery.
+Use recent Compose with `!reset` support. The published image must include the `migrate` command.
+
+The script pulls `ghcr.io/lasbec/byos-real:latest`, stops the API and backs up the database, photos and `.env`.
+It runs migrations with the downloaded image and starts that image in the same project, waiting up to 120 seconds
+for health. This also upgrades source builds. The database, volumes, settings and optional Caddy stay in place.
+For subsequent Compose commands use `docker compose -f compose.yaml -f compose.release.yaml` and append
+`-f compose.caddy.yaml` if needed. Omit `--build`. Use the script again to pull a newer image.
+
+A backup failure aborts the update and attempts to restart the old server if stopped. A migration failure leaves
+the API stopped. Check the error before restarting with `docker compose start --wait server`. For failed health
+checks inspect `docker compose logs server` and stop the API with `docker compose stop server`. Migrations may
+already have committed. Recover with the pre-update version in a fresh project using the restore steps below.
+
+### Backup and recovery
 
 - Run `./snapshot.sh backup /mnt/backups/byos-$(date +%F)` with both services running. Use a new directory each time.
   The API stops while PostgreSQL is dumped and photos are archived. It restarts before checksums are generated.
@@ -69,8 +88,9 @@ Check available space on the backup device and Docker host first.
   and invitations as they return to their state at backup time. Start optional Caddy separately as described above.
   `docker compose down` keeps volumes. Adding `--volumes` destroys stored data.
 
-Check script syntax with `bash -n snapshot.sh && bash -n test-snapshot.sh`. Run `./test-snapshot.sh` for an isolated
-recovery test with temporary Compose projects. It also needs OpenSSL, curl and Python 3 with Pillow.
+Check syntax with `bash -n snapshot.sh && bash -n update.sh && bash -n test-snapshot.sh`. Run `./test-snapshot.sh`
+to test an update and recovery with temporary Compose projects and a local registry. It also needs OpenSSL,
+curl, GNU sed and Python 3 with Pillow.
 
 ## Browser administration
 

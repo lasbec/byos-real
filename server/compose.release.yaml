@@ -1,0 +1,5 @@
+services:
+  server:
+    build: !reset null
+    image: ghcr.io/lasbec/byos-real:latest
+    pull_policy: never
