@@ -29,6 +29,7 @@ import byosreal.Camera
 import byosreal.Capture
 import byosreal.Device
 import byosreal.Invitation
+import byosreal.LoginHistory
 import byosreal.MemoryDownload
 import byosreal.MemoryTransfer
 import byosreal.Prompt
@@ -172,6 +173,7 @@ class MainActivity : ComponentActivity(), Device {
         return true
     }
 
+    override val loginHistory: LoginHistory = AndroidLoginHistory(this)
     override val supportsScan = true
 
     override suspend fun scan(): String? {

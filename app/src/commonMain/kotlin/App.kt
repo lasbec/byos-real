@@ -257,6 +257,14 @@ private fun SignIn(model: Community, initialAddress: String, onAddressHandled: (
                 Modifier.fillMaxWidth(),
                 label = { Text("Server URL or invitation link") },
                 placeholder = { Text("https://photos.example.org") },
+                trailingIcon = {
+                    model.device.loginHistory?.let { history ->
+                        PreviousServers(history, enabled = !model.busy) { login ->
+                            enterAddress(login.address)
+                            name = login.username
+                        }
+                    }
+                },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 singleLine = true,
                 enabled = !model.busy,

@@ -57,6 +57,10 @@ You can still paste an invitation without camera access. Android Back closes a p
 CameraX starts with the front camera by default. Wait for the preview, tap, then switch to the next view.
 Tap again or wait five seconds for automatic capture. Resume restarts the countdown. Review both before posting.
 If the second camera fails, Retry keeps your first photo.
+After a successful sign-in, Android remembers the server address and last username for that server.
+Use the **Previous servers** arrow in the address field to fill both in. This history survives sign-out
+and restarts. It contains no passwords, invitation codes or session tokens.
+
 The client stores one encrypted session with Android Keystore and refreshes the schedule on foreground updates.
 Reminders use local inexact alarms. Device power management can delay them. Opening the app replenishes
 the next 30 prompts. Sign out to remove the saved session and cancel reminders before switching servers.

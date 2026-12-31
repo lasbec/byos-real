@@ -20,6 +20,7 @@ data class Capture(val front: ByteArray, val rear: ByteArray, val capturedAt: Lo
 }
 
 interface Device {
+    val loginHistory: LoginHistory? get() = null
     suspend fun locality(): String? = null
     fun shareInvitation(link: String) = Unit
     val supportsScan: Boolean get() = false
@@ -142,9 +143,16 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
 
     fun signIn(address: String, name: String, password: String) = launch {
         val updates = client.signIn(address, name, password)
-        server = address
+        server = origin(address)
         username = name
         applyUpdates(updates)
+        try {
+            device.loginHistory?.remember(PreviousLogin(server, name))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            message = "Signed in, but this server could not be saved to your history."
+        }
     }
 
     private fun applyUpdates(updates: Updates) {

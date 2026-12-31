@@ -8,6 +8,9 @@ import io.ktor.client.engine.mock.toByteArray
 import io.ktor.http.HttpStatusCode
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 
@@ -81,6 +84,90 @@ class SignInTest {
                 ui.onNodeWithText("https://closed.test").assertExists()
                 field("Invitation code").assertDoesNotExist()
                 assertEquals(1, engine.requestHistory.size)
+            }
+        } finally {
+            engine.close()
+        }
+    }
+
+    @Test
+    fun successfulSignInsRememberTheLastUsernamePerOriginAcrossSessions() = runTest {
+        val logins = mutableMapOf<String, String>()
+        val phone = object : Device by device {
+            override val loginHistory = object : LoginHistory {
+                override suspend fun remember(login: PreviousLogin) {
+                    logins[login.address] = login.username
+                }
+                override suspend fun page(offset: Int, limit: Int) = error("No menu")
+            }
+        }
+        var invalid = false
+        val engine = MockEngine { request ->
+            when (request.url.encodedPath) {
+                "/api/v1/session" -> if (invalid) respond("", HttpStatusCode.Unauthorized)
+                    else respond("""{"token":"private"}""")
+                "/api/v1/updates" -> respond(
+                    """{"current":{"start":1,"deadline":2},"upcoming":[],"unlocked":false,"posts":[]}""",
+                )
+                else -> error("Unexpected request")
+            }
+        }
+        suspend fun finish() = coroutineContext.job.children.toList().joinAll()
+        try {
+            for ((server, name) in listOf(
+                "https://Home.test:443/" to "Alice",
+                "https://home.test:8443" to "Bob",
+                "https://home.test" to "Carl",
+                "https://home.test" to "rejected",
+            )) {
+                invalid = name == "rejected"
+                ByosClient(engine).use { client ->
+                    val model = Community(client, phone, this)
+                    model.signIn(server, name, "password")
+                    finish()
+                    if (!invalid) {
+                        assertEquals(name, model.username)
+                        model.signOut()
+                        finish()
+                    }
+                }
+            }
+            assertEquals(mapOf("https://home.test" to "Carl", "https://home.test:8443" to "Bob"), logins)
+        } finally {
+            engine.close()
+        }
+    }
+
+    @Test
+    fun previousServersArePagedAndSelectionClearsAnyOldPassword() {
+        val phone = object : Device by device {
+            override val loginHistory = object : LoginHistory {
+                override suspend fun remember(login: PreviousLogin) = error("No login")
+                override suspend fun page(offset: Int, limit: Int): List<PreviousLogin> {
+                    assertEquals(6, limit)
+                    return (offset until minOf(offset + limit, 7)).map {
+                        PreviousLogin("https://server$it.test", "member$it")
+                    }
+                }
+            }
+        }
+        val engine = MockEngine { error("Selecting a server should not sign in") }
+        try {
+            ByosClient(engine).use { client ->
+                ui.setContent { ByosApp(client, phone, "https://old.test", foreground = false) }
+                field("Password").performTextInput("old password")
+                ui.onNodeWithContentDescription("Previous servers").performScrollTo().performClick()
+                waitFor("Next")
+                ui.onNodeWithText("https://server5.test").assertDoesNotExist()
+                ui.onNodeWithText("Next").performScrollTo().performClick()
+                waitFor("https://server5.test")
+                ui.onNodeWithText("Previous").assertExists()
+                ui.onNodeWithText("https://server5.test").performScrollTo().performClick()
+                field("Server URL or invitation link").assertTextContains("https://server5.test")
+                field("Username").assertTextContains("member5")
+                ui.onNode(hasClickAction() and hasText("Sign in")).assertIsNotEnabled()
+                field("Server URL or invitation link").performTextReplacement("https://manual.test")
+                ui.onNodeWithText("member5").assertDoesNotExist()
             }
         } finally {
             engine.close()

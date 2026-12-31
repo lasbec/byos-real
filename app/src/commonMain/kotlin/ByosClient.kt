@@ -79,12 +79,12 @@ data class Invitation(val server: String, val code: String) {
     }
 }
 
-private fun origin(server: String): String {
+internal fun origin(server: String): String {
     val url = Url(server)
     require(url.protocol == URLProtocol.HTTPS && server.startsWith("https://", ignoreCase = true))
     require(url.host.isNotEmpty() && url.user == null && url.password == null)
     require(url.encodedPath in listOf("", "/") && url.parameters.isEmpty() && url.fragment.isEmpty())
-    return url.toString().trimEnd('/')
+    return url.toString().trimEnd('/').lowercase().removeSuffix(":443")
 }
 
 @Serializable
