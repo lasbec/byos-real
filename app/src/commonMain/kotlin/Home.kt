@@ -414,18 +414,15 @@ private fun ProfileForm(model: Community, profile: Profile) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(profile.displayName.ifBlank { model.username }, style = MaterialTheme.typography.titleLarge)
         Text("Members can find you by name. Only friends can read your bio.")
-        ProfileFields(input) { input = it }
+        LocalityChoice(input) { input = it }
+        OptionalProfileFields(input) { input = it }
         Button({ model.updateProfile(input) }, enabled = !model.busy && input != profile) { Text("Save profile") }
         Spacer(Modifier.height(6.dp))
     }
 }
 
 @Composable
-internal fun ProfileFields(profile: Profile, update: (Profile) -> Unit) {
-    OutlinedTextField(profile.displayName, { if (it.length <= 60) update(profile.copy(displayName = it)) },
-        Modifier.fillMaxWidth(), label = { Text("Display name (optional)") }, singleLine = true)
-    OutlinedTextField(profile.bio, { if (it.length <= 300) update(profile.copy(bio = it)) },
-        Modifier.fillMaxWidth(), label = { Text("About me (optional)") }, minLines = 2)
+internal fun LocalityChoice(profile: Profile, update: (Profile) -> Unit) {
     Text("Share your city or locality on daily posts?")
     Text("Only the name is shared. Turning this off affects future posts. Earlier names stay visible.",
         style = MaterialTheme.typography.bodySmall)
@@ -436,6 +433,14 @@ internal fun ProfileFields(profile: Profile, update: (Profile) -> Unit) {
                 label = { Text(if (share) "Yes" else "No") })
         }
     }
+}
+
+@Composable
+internal fun OptionalProfileFields(profile: Profile, update: (Profile) -> Unit) {
+    OutlinedTextField(profile.displayName, { if (it.length <= 60) update(profile.copy(displayName = it)) },
+        Modifier.fillMaxWidth(), label = { Text("Display name (optional)") }, singleLine = true)
+    OutlinedTextField(profile.bio, { if (it.length <= 300) update(profile.copy(bio = it)) },
+        Modifier.fillMaxWidth(), label = { Text("About me (optional)") }, minLines = 2)
     Text("Take the first photo with")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(controlGap)) {
         for (camera in listOf("front", "rear")) {

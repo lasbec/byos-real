@@ -30,6 +30,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
 internal val corners = RoundedCornerShape(20.dp)
 
@@ -216,6 +217,7 @@ private fun SignIn(model: Community, initialAddress: String, onAddressHandled: (
 
     LaunchedEffect(initialAddress) {
         if (initialAddress.isNotEmpty()) {
+            snapshotFlow { model.busy }.first { !it }
             enterAddress(initialAddress)
             onAddressHandled()
         }
@@ -302,22 +304,27 @@ private fun SignIn(model: Community, initialAddress: String, onAddressHandled: (
                 singleLine = true, enabled = !model.busy)
             if (policy == "invite") {
                 OutlinedTextField(invitation, { invitation = it.trim() }, Modifier.fillMaxWidth(),
-                    label = { Text("Invitation code") }, singleLine = true)
+                    label = { Text("Invitation code") }, singleLine = true, enabled = !model.busy)
             }
             if (policy != null) {
-                ProfileFields(profile) { profile = it }
                 Text("Password · $passwordBytes bytes (12–72 required)",
                     style = MaterialTheme.typography.bodySmall)
+                LocalityChoice(profile) { profile = it }
+                var advanced by remember(address) { mutableStateOf(false) }
+                TextButton({ advanced = !advanced }, enabled = !model.busy) {
+                    Text("Advanced settings")
+                    Icon(if (advanced) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
+                }
+                if (advanced) OptionalProfileFields(profile) { profile = it }
             }
             Button(
                 onClick = {
                     if (policy == null) {
                         model.signIn(address, name, password)
                     } else {
-                        model.launch {
-                            val result = model.client.register(
-                                address, name, password, if (policy == "invite") invitation else "", profile,
-                            )
+                        model.register(
+                            address, name, password, if (policy == "invite") invitation else "", profile,
+                        ) { result ->
                             info = if (result == RegistrationResult.CREATED) "Account created. Sign in to continue."
                                 else "Request sent. Wait for approval before signing in."
                             creating = false

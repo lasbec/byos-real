@@ -34,7 +34,9 @@ Gradle 8.14.3. Point `ANDROID_HOME` at the SDK. From `app/` run these commands.
   `gradle -p android installDebug` and launch Byos-Real. Android 8 or later and both cameras are required.
 - Run lint with `gradle -p android lintDebug`. Run shared tests with `gradle jvmTest`.
 - On a device, enter the server URL, scan the operator's QR code or share the invitation as plain text.
-  Opening an HTTPS invitation in the browser also offers an Android link for the installed app.
+  Open an HTTPS invitation in the browser and choose **Open in ByosReal**. If you need the app, choose
+  **Download Android APK**, install it and return to the same tab. Reloading that tab keeps the invitation
+  when session storage is available. If the code is missing, reopen the original invitation.
   If another account is active, sign out to review the incoming invitation.
   Invitations open Create account. Confirm the displayed server before registering, or choose
   **Already registered? Log in** to sign in on that server without using the invitation.
@@ -46,7 +48,11 @@ URL code at arm's length, then move closer until it fills the frame. Check that 
 scans. Repeat with an invitation. Reopen the scanner and press Back to check the previous form is unchanged.
 Also check for yellow artifacts on a Pixel 9a.
 
-Choose Yes or No for locality sharing at registration. You can change it under Profile. With sharing enabled,
+Enter a username and password and choose Yes or No for locality sharing. Expand **Advanced settings** to
+set a display name, bio or camera order. Registering signs you in and starts reminder setup unless the account
+needs approval. If automatic sign-in fails, retry **Sign in** with the same account.
+
+You can change locality sharing under Profile. With sharing enabled,
 posting asks Android for approximate location and uses its geocoder. Only the locality name goes to the
 ByosReal server. If permission or lookup fails, the post goes through without a name. Switching sharing off
 does not remove names from existing posts. The JVM preview has no location provider.

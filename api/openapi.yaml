@@ -45,7 +45,7 @@ paths:
                 shareLocality: {type: boolean}
                 invitation: {type: string, description: Code required only in invite mode}
       responses:
-        '201': {description: Account created. Sign in separately.}
+        '201': {description: Account created. Start a session with the submitted credentials.}
         '202': {description: Awaiting administrator approval}
         '400': {$ref: '#/components/responses/Invalid'}
         '403':

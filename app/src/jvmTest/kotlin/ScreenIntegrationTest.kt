@@ -110,6 +110,11 @@ class ScreenIntegrationTest {
             ui.onNodeWithText("Register").assertIsNotEnabled()
             password.performTextReplacement("sixteen letters!")
             ui.onNodeWithText("Register").assertIsNotEnabled()
+            ui.onNodeWithText("Display name (optional)").assertDoesNotExist()
+            ui.onNodeWithText("About me (optional)").assertDoesNotExist()
+            ui.onNodeWithText("Rear camera").assertDoesNotExist()
+            ui.onNodeWithText("Advanced settings").performScrollTo().performClick()
+            ui.onNodeWithText("Rear camera").performScrollTo().assertIsDisplayed()
             for (field in listOf("Username", "Password", "Display name (optional)", "About me (optional)")) {
                 ui.onNode(hasSetTextAction() and hasText(field)).performScrollTo()
                     .assertLeftPositionInRootIsEqualTo(screenEdge)
@@ -154,6 +159,41 @@ class ScreenIntegrationTest {
                 waitFor("Your excuse · Delayed")
             }
         } finally {
+            engine.close()
+        }
+    }
+
+    @Test
+    fun singleUseInvitationOpensCommunityAndSchedulesReminders() = runBlocking<Unit> {
+        val engine = OkHttp.create()
+        val inviter = ByosClient(engine)
+        val client = ByosClient(engine)
+        val server = requireNotNull(System.getenv("BYOS_TEST_SERVER"))
+        val password = requireNotNull(System.getenv("BYOS_TEST_PASSWORD"))
+        val phone = object : Device by camera {
+            var scheduled = emptyList<Prompt>()
+            override fun schedule(prompts: List<Prompt>) { scheduled = prompts }
+        }
+        try {
+            inviter.signIn(server, "inviter", password)
+            inviter.createInvitation(1, 1, "none")
+            val link = inviter.invitations().links.single()
+            ui.setContent { ByosApp(client, phone, "$server/join#${link.code}", foreground = false) }
+            waitFor("Register")
+            ui.onNodeWithText(server).assertExists()
+            ui.onNodeWithText(link.code).assertExists()
+            ui.onNode(hasSetTextAction() and hasText("Username")).performScrollTo().performTextInput("newmember")
+            ui.onNode(hasSetTextAction() and hasText("Password")).performScrollTo().performTextInput(password)
+            ui.onNodeWithText("Register").assertIsNotEnabled()
+            ui.onNodeWithText("Yes").performScrollTo().performClick()
+            ui.onNodeWithText("Register").performScrollTo().performClick()
+            waitFor("Take photos")
+            check(phone.scheduled.isNotEmpty())
+            assertEquals(client.refresh().upcoming, phone.scheduled)
+            check(inviter.invitations().links.isEmpty())
+        } finally {
+            inviter.close()
+            client.close()
             engine.close()
         }
     }

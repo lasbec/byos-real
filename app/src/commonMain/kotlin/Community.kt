@@ -141,7 +141,24 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         applyUpdates(updates)
     }
 
+    fun register(
+        address: String,
+        name: String,
+        password: String,
+        invitation: String,
+        profile: Profile,
+        onRegistered: (RegistrationResult) -> Unit,
+    ) = launch {
+        val result = client.register(address, name, password, invitation, profile)
+        onRegistered(result)
+        if (result == RegistrationResult.CREATED) startSession(address, name, password)
+    }
+
     fun signIn(address: String, name: String, password: String) = launch {
+        startSession(address, name, password)
+    }
+
+    private suspend fun startSession(address: String, name: String, password: String) {
         val updates = client.signIn(address, name, password)
         server = origin(address)
         username = name

@@ -69,6 +69,49 @@ class SignInTest {
     }
 
     @Test
+    fun failedAutomaticLoginRetriesOnlySignIn() {
+        var registrations = 0
+        var logins = 0
+        val engine = MockEngine { request ->
+            when (request.url.encodedPath) {
+                "/api/v1/server" -> respond("""{"registration":"invite"}""")
+                "/api/v1/registrations" -> {
+                    registrations++
+                    respond("", HttpStatusCode.Created)
+                }
+                "/api/v1/session" -> {
+                    assertFalse("secret" in request.body.toByteArray().decodeToString())
+                    if (++logins == 1) respond("", HttpStatusCode.ServiceUnavailable)
+                    else respond("""{"token":"private"}""")
+                }
+                "/api/v1/updates" -> respond(
+                    """{"current":{"start":1,"deadline":2},"upcoming":[],"unlocked":false,"posts":[]}""",
+                )
+                else -> error("Unexpected request")
+            }
+        }
+        try {
+            ByosClient(engine).use { client ->
+                ui.setContent { ByosApp(client, device, "https://home.test/join#secret", foreground = false) }
+                waitFor("Register")
+                field("Username").performScrollTo().performTextInput("alice")
+                field("Password").performScrollTo().performTextInput("strong password")
+                ui.onNodeWithText("No").performScrollTo().performClick()
+                ui.onNodeWithText("Register").performScrollTo().performClick()
+                waitFor("Server unavailable. Try again.")
+                ui.onNodeWithText("Account created. Sign in to continue.").assertExists()
+                field("Invitation code").assertDoesNotExist()
+                ui.onNode(hasClickAction() and hasText("Sign in")).performScrollTo().performClick()
+                waitFor("Take photos")
+                assertEquals(1, registrations)
+                assertEquals(2, logins)
+            }
+        } finally {
+            engine.close()
+        }
+    }
+
+    @Test
     fun closedRegistrationStillOffersLoginForThatServer() {
         val engine = MockEngine { request ->
             assertEquals("https://closed.test/api/v1/server", request.url.toString())

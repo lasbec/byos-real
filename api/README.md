@@ -11,8 +11,12 @@ for registration and sign-in, 8 KiB for a profile edit and 16 KiB for a comment.
 Check `server` before registration. Usernames are case-sensitive. Invitation links and QR codes encode
 `https://host[:port]/join#code`. The fragment holds the URL-safe invitation code. Show the origin to the user
 for confirmation. Only `invite` requires and honors a code in the registration body. Each successful new account
-uses one registration. A rejected code returns 403 with an `Invitation-Status` header. With `approval`, wait
-for the operator to accept the account before signing in. With `closed`, only operators can create accounts.
+uses one registration. A rejected code returns 403 with an `Invitation-Status` header. With `closed`, only
+operators can create accounts.
+
+On HTTP 201, sign in automatically by posting the submitted username and password to `session` on that origin.
+If sign-in fails, retry sign-in only. After sign-in, fetch `updates` and schedule reminders as usual.
+On HTTP 202, wait for the operator to approve the account before signing in.
 
 Require an explicit yes or no for `shareLocality` when registering. Operator-created accounts start with it off.
 Return the setting in updates and the owner's profile. Send it on profile replacement. When enabled, a client
