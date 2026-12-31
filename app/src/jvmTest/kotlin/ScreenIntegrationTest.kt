@@ -18,6 +18,8 @@ import io.ktor.http.HttpStatusCode
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
+import kotlin.test.assertEquals
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 
@@ -157,19 +159,33 @@ class ScreenIntegrationTest {
     }
 
     @Test
-    fun shareAndRemoveACapture() {
+    fun existingMemberKeepsTheInvitationUnusedAndCanReturnAfterLogout() = runBlocking<Unit> {
         val engine = OkHttp.create()
+        val inviter = ByosClient(engine)
         val client = ByosClient(engine)
         val server = requireNotNull(System.getenv("BYOS_TEST_SERVER"))
         val password = requireNotNull(System.getenv("BYOS_TEST_PASSWORD"))
+        val history = object : LoginHistory {
+            var last: PreviousLogin? = null
+            override suspend fun remember(login: PreviousLogin) { last = login }
+            override suspend fun page(offset: Int, limit: Int) = listOfNotNull(last).drop(offset).take(limit)
+        }
+        val phone = object : Device by camera {
+            override val loginHistory = history
+        }
         try {
+            inviter.signIn(server, "inviter", password)
+            inviter.createInvitation(1, 1, "none")
+            val link = inviter.invitations().links.single()
             val address = mutableStateOf("https://old.test")
             ui.setContent {
-                Box(Modifier.size(414.dp, 840.dp)) { ByosApp(client, camera, address.value, foreground = false) }
+                Box(Modifier.size(414.dp, 840.dp)) {
+                    ByosApp(client, phone, address.value, foreground = false, onAddressHandled = { address.value = "" })
+                }
             }
             ui.onNode(hasSetTextAction() and hasText("Username")).performTextInput("previous")
             ui.onNode(hasSetTextAction() and hasText("Password")).performTextInput("previous password")
-            ui.runOnIdle { address.value = "$server/join#example" }
+            ui.runOnIdle { address.value = "$server/join#${link.code}" }
             waitFor("Register")
             ui.onNodeWithText(server).assertExists()
             ui.onNodeWithText("Already registered? Log in").performScrollTo().performClick()
@@ -177,6 +193,40 @@ class ScreenIntegrationTest {
             ui.onNodeWithText("previous").assertDoesNotExist()
             ui.onNode(hasSetTextAction() and hasText("Username")).performTextInput("screen")
             ui.onNode(hasClickAction() and hasText("Sign in")).assertIsNotEnabled()
+            ui.onNode(hasSetTextAction() and hasText("Password")).performTextInput(password)
+            ui.onNode(hasClickAction() and hasText("Sign in")).performClick()
+            waitFor("Take photos")
+            assertEquals(PreviousLogin(server, "screen"), history.last)
+            assertEquals(link, inviter.invitations().links.single())
+            inviter.revokeInvitation(link.id)
+            ui.onNodeWithText("Profile").performClick()
+            waitFor("Save profile")
+            ui.onNodeWithText("Sign out").performScrollTo().performClick()
+            waitFor("Create an account")
+            ui.onNodeWithContentDescription("Previous servers").performScrollTo().performClick()
+            waitFor(server)
+            ui.onNodeWithText(server).performClick()
+            ui.onNode(hasSetTextAction() and hasText(server)).assertExists()
+            ui.onNode(hasSetTextAction() and hasText("screen")).assertExists()
+            ui.onNode(hasClickAction() and hasText("Sign in")).assertIsNotEnabled()
+        } finally {
+            inviter.close()
+            client.close()
+            engine.close()
+        }
+    }
+
+    @Test
+    fun shareAndRemoveACapture() {
+        val engine = OkHttp.create()
+        val client = ByosClient(engine)
+        val server = requireNotNull(System.getenv("BYOS_TEST_SERVER"))
+        val password = requireNotNull(System.getenv("BYOS_TEST_PASSWORD"))
+        try {
+            ui.setContent {
+                Box(Modifier.size(414.dp, 840.dp)) { ByosApp(client, camera, server, foreground = false) }
+            }
+            ui.onNode(hasSetTextAction() and hasText("Username")).performTextInput("screen")
             ui.onNode(hasSetTextAction() and hasText("Password")).performTextInput(password)
             ui.onNode(hasClickAction() and hasText("Sign in")).performClick()
             waitFor("Take photos")
