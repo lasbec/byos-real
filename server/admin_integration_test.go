@@ -193,17 +193,34 @@ func TestAdminExcuses(t *testing.T) {
 	_, err := s.db.Exec(ctx, `
  INSERT INTO members(name,password_hash) VALUES ('alice','unused');
  INSERT INTO prompts VALUES ('1970-01-01',10,130);
- INSERT INTO posts(author,prompt,late,title,excuse) VALUES ('alice',10,true,'An evening','Late bus');
- INSERT INTO excuses(body) VALUES ('Late bus');`)
+ INSERT INTO posts(author,prompt,late,title,excuse) VALUES ('alice',10,true,'An evening','Late bus');`)
 	if err != nil {
 		t.Fatal(err)
+	}
+	visit := adminBrowser(t, s)
+	const path = "/admin?view=moderation"
+	if html := visit(path, nil, 200); !strings.Contains(html, "No excuses yet.") || !strings.Contains(html, `value="add-excuse">Add excuse`) {
+		t.Fatal("empty catalog must allow adding an excuse")
+	}
+	add := url.Values{"action": {"add-excuse"}}
+	for _, invalid := range []string{" ", "two\nlines", "bad\x00text", strings.Repeat("x", 37)} {
+		add.Set("body", invalid)
+		visit(path, add, 400)
+	}
+	add.Set("body", " Late bus ")
+	visit(path, add, 303)
+	visit(path, add, 409)
+	res := httptest.NewRecorder()
+	if err := s.catalog(res, httptest.NewRequest("GET", "/api/v1/excuses", nil), "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(res.Body.String()) != `["Late bus"]` {
+		t.Fatalf("unexpected shared catalog: %s", res.Body)
 	}
 	var id, post string
 	if err := s.db.QueryRow(ctx, "SELECT excuses.id::text, posts.id::text FROM excuses, posts").Scan(&id, &post); err != nil {
 		t.Fatal(err)
 	}
-	visit := adminBrowser(t, s)
-	const path = "/admin?view=moderation"
 	form := url.Values{"action": {"edit-excuse"}, "id": {id}, "body": {strings.Repeat("x", 37)}}
 	visit(path, form, 400)
 	form.Set("body", "Train delay")

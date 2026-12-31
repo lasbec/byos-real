@@ -157,6 +157,10 @@
   <section id="excuses">
     <h2>Excuse catalog</h2>
     <p>Changes apply to future posts. Removing an excuse clears recent and pending selections.</p>
+    <form method="post" class="row" hx-boost="true">
+      <label>New excuse (up to 36 characters)<input name="body" required></label>
+      <button name="action" value="add-excuse">Add excuse</button>
+    </form>
     {{range .Excuses.Items}}
     <form method="post" class="row" hx-boost="true">
       <input type="hidden" name="id" value="{{.ID}}">

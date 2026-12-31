@@ -405,19 +405,24 @@ func (s *server) changeCommunity(r *http.Request, action string) error {
 		_, err = s.db.Exec(ctx, `WITH changed AS (UPDATE members SET password_hash=$2 WHERE name=$1 RETURNING name)
   DELETE FROM sessions USING changed WHERE member=changed.name`, name, string(hash))
 		return err
-	case "clear-excuse", "delete-excuse", "edit-excuse":
+	case "clear-excuse", "delete-excuse", "edit-excuse", "add-excuse":
 		query := "UPDATE posts SET excuse='' WHERE id::text=$1"
 		args := []any{form.Get("id")}
 		switch action {
 		case "delete-excuse":
 			query = "DELETE FROM excuses WHERE id::text=$1"
-		case "edit-excuse":
+		case "edit-excuse", "add-excuse":
 			body := strings.TrimSpace(form.Get("body"))
 			if body == "" || !utf8.ValidString(body) || utf8.RuneCountInString(body) > 36 || strings.ContainsAny(body, "\x00\r\n") {
 				return status(400)
 			}
-			query = "UPDATE excuses SET body=$2 WHERE id::text=$1"
-			args = append(args, body)
+			if action == "add-excuse" {
+				query = "INSERT INTO excuses(body) VALUES ($1)"
+				args = []any{body}
+			} else {
+				query = "UPDATE excuses SET body=$2 WHERE id::text=$1"
+				args = append(args, body)
+			}
 		}
 		tag, err := s.db.Exec(ctx, query, args...)
 		if pg, ok := errors.AsType[*pgconn.PgError](err); ok && pg.Code == "23505" {
