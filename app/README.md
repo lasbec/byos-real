@@ -38,9 +38,11 @@ Gradle 8.14.3. Point `ANDROID_HOME` at the SDK. From `app/` run these commands.
   If another account is active, sign out to review the incoming invitation.
   Confirm the origin before creating an account. Allow camera access for capture and notifications for reminders.
 
-The fullscreen QR scanner uses ZXing with a SurfaceView, as in its
-[embedding guide](https://github.com/journeyapps/zxing-android-embedded/blob/master/EMBEDDING.md).
-Check both payload types and cancel with Back before testing for yellow artifacts on a Pixel 9a.
+The fullscreen ZXing scanner uses a portrait SurfaceView and requests continuous autofocus on the rear camera.
+On a Fairphone 6 with /e/OS, check that the preview and frame are upright. Move from a distant object to a server
+URL code at arm's length, then move closer until it fills the frame. Check that the preview sharpens and the code
+scans. Repeat with an invitation. Reopen the scanner and press Back to check the previous form is unchanged.
+Also check for yellow artifacts on a Pixel 9a.
 
 Choose Yes or No for locality sharing at registration. You can change it under Profile. With sharing enabled,
 posting asks Android for approximate location and uses its geocoder. Only the locality name goes to the

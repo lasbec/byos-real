@@ -175,7 +175,13 @@ class MainActivity : ComponentActivity(), Device {
         if (!cameraAllowed()) return null
         return suspendCancellableCoroutine { result ->
             scanner = result
-            scanCode.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setBeepEnabled(false))
+            scanCode.launch(
+                ScanOptions()
+                    .setCaptureActivity(QrScannerActivity::class.java)
+                    .setOrientationLocked(false)
+                    .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                    .setBeepEnabled(false),
+            )
         }
     }
 

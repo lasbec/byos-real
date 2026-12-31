@@ -28,6 +28,9 @@
                 <data android:scheme="https" android:host="*" android:path="/join" />
             </intent-filter>
         </activity>
+        <activity android:name=".QrScannerActivity" android:exported="false"
+            android:screenOrientation="sensorPortrait" android:theme="@style/zxing_CaptureTheme"
+            android:windowSoftInputMode="stateAlwaysHidden" />
         <receiver android:name=".ReminderReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
