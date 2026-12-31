@@ -4,6 +4,9 @@
 
 ### App
 
+- Minor — Open invitations in registration, sign in after creation and remember previous server logins.
+- Minor — Allow choosing an excuse until posting, including after the deadline. Update older servers for this.
+- Patch — Keep selfie capture controls above the RealMoji editor.
 - Minor — React on Today photos with servers advertising todayReactions. Update the server to enable it.
 - Minor — Prioritize requests, count incoming requests and show Invite to eligible members.
 - Patch — Keep the posted excuse next to the Late label and capture time.
@@ -15,6 +18,10 @@
 
 ### Server
 
+- Minor — Run versioned database migrations and support backed-up updates through Compose or the admin page.
+- Minor — Keep an invitation in its browser tab during Android installation.
+- Minor — Accept excuses until posting and allow admins to add shared excuses.
+- Patch — Paginate the pending account queue.
 - Minor — Include the viewer’s Today reaction, incoming request count and invitation rights in updates.
 - Minor — Advertise supported API versions and capabilities at GET /api.
 - Minor — Publish versioned images alongside existing build tags and log the server version at startup.
