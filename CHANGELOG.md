@@ -13,5 +13,6 @@
 
 ### Server
 
+- Minor — Include the viewer’s Today reaction, incoming request count and invitation rights in updates.
 - Minor — Advertise supported API versions and capabilities at GET /api.
 - Minor — Publish versioned images alongside existing build tags and log the server version at startup.

@@ -16,6 +16,7 @@ class InvitationIntegrationTest {
         try {
             ByosClient(engine).use { inviter ->
                 inviter.signIn(server, "inviter", password)
+                assertEquals("extended", inviter.refresh().invitationRight)
                 assertEquals("extended", inviter.invitations().right)
                 inviter.createInvitation(0, 2, "invitation")
                 val link = inviter.invitations().links.single()

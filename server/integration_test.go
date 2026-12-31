@@ -233,6 +233,12 @@ func TestPrivateFeed(t *testing.T) {
 		if len(replies) != 2 || replies[0] != reaction || replies[1].RealMoji == nil || *replies[1].RealMoji != want {
 			t.Fatalf("expected photo comment and %+v, got %+v", want, replies)
 		}
+		if got := feed(bob, 2).Posts[0].MyRealMoji; got == nil || *got != want {
+			t.Fatalf("expected viewer's RealMoji %+v, got %+v", want, got)
+		}
+		if feed(alice, 2).Posts[0].MyRealMoji != nil {
+			t.Fatal("viewer received another member's RealMoji as their own")
+		}
 		return "replies/" + replies[1].ID
 	}
 	moji := checkRealMoji(RealMoji{Slot: 1, Emoji: "🙃"})
@@ -249,6 +255,12 @@ func TestPrivateFeed(t *testing.T) {
 	call(alice, "GET", "realmojis/2", "", nil, 404, nil)
 	call(alice, "GET", moji, "", nil, 200, nil)
 	call(erin, "GET", moji, "", nil, 404, nil)
+	call(bob, "DELETE", moji, "", nil, 204, nil)
+	if feed(bob, 2).Posts[0].MyRealMoji != nil {
+		t.Fatal("deleted RealMoji remained in the feed")
+	}
+	call(bob, "PUT", path+"2", "", nil, 204, nil)
+	moji = checkRealMoji(RealMoji{Slot: 2, Emoji: "🫨", Selfie: saved.Selfie})
 	call(bob, "DELETE", "photos/"+b.ID, "", nil, 204, nil)
 	call(alice, "GET", moji, "", nil, 404, nil)
 	call(bob, "GET", "realmojis/2", "", nil, 200, nil)

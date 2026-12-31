@@ -211,6 +211,8 @@ paths:
                   upcoming:
                     type: array
                     items: {$ref: '#/components/schemas/Prompt'}
+                  incomingRequestCount: {type: integer, minimum: 0, description: Pending incoming requests}
+                  invitationRight: {$ref: '#/components/schemas/InvitationRight'}
                   pendingExcuse: {type: string}
                   recentExcuses: {type: array, maxItems: 3, items: {type: string}}
                   unlocked: {type: boolean}
@@ -724,6 +726,7 @@ components:
         title: {$ref: '#/components/schemas/Title'}
         excuse: {type: string}
         late: {type: boolean}
+        myRealMoji: {$ref: '#/components/schemas/RealMoji'}
         locality: {$ref: '#/components/schemas/Locality'}
         capturedAt: {$ref: '#/components/schemas/CaptureTime'}
   responses:

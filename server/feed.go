@@ -22,24 +22,27 @@ func (p Prompt) late(received time.Time) bool {
 }
 
 type Post struct {
-	Locality   string `json:"locality,omitempty"`
-	CapturedAt *int64 `json:"capturedAt,omitempty"`
-	Excuse     string `json:"excuse"`
-	Title      string `json:"title"`
-	ID         string `json:"id"`
-	Author     string `json:"author"`
-	Late       bool   `json:"late"`
+	Locality   string    `json:"locality,omitempty"`
+	CapturedAt *int64    `json:"capturedAt,omitempty"`
+	Excuse     string    `json:"excuse"`
+	Title      string    `json:"title"`
+	ID         string    `json:"id"`
+	Author     string    `json:"author"`
+	Late       bool      `json:"late"`
+	MyRealMoji *RealMoji `json:"myRealMoji,omitempty"`
 }
 
 type Updates struct {
-	ShareLocality bool     `json:"shareLocality"`
-	Recent        []string `json:"recentExcuses"`
-	Pending       string   `json:"pendingExcuse"`
-	FirstCamera   string   `json:"firstCamera"`
-	Current       Prompt   `json:"current"`
-	Upcoming      []Prompt `json:"upcoming"`
-	Unlocked      bool     `json:"unlocked"`
-	Posts         []Post   `json:"posts"`
+	IncomingRequestCount int      `json:"incomingRequestCount"`
+	InvitationRight      string   `json:"invitationRight"`
+	ShareLocality        bool     `json:"shareLocality"`
+	Recent               []string `json:"recentExcuses"`
+	Pending              string   `json:"pendingExcuse"`
+	FirstCamera          string   `json:"firstCamera"`
+	Current              Prompt   `json:"current"`
+	Upcoming             []Prompt `json:"upcoming"`
+	Unlocked             bool     `json:"unlocked"`
+	Posts                []Post   `json:"posts"`
 }
 
 type rowSource interface {
@@ -59,10 +62,16 @@ func (s *server) updates(w http.ResponseWriter, r *http.Request, member string) 
 		return err
 	}
 	result := Updates{Current: current}
-	if err := s.db.QueryRow(ctx, `SELECT first_camera,share_locality,
+	if err := s.db.QueryRow(ctx, `SELECT first_camera,share_locality,invitation_right,
+ (SELECT count(*) FROM approvals received JOIN members sender ON sender.name=received.member
+  WHERE received.friend=$1 AND NOT sender.suspended AND NOT EXISTS (
+   SELECT FROM approvals sent WHERE sent.member=$1 AND sent.friend=received.member
+  )),
  ARRAY(SELECT body FROM recent_excuses JOIN excuses ON id=excuse WHERE member=$1 ORDER BY chosen DESC),
  coalesce((SELECT body FROM pending_excuses JOIN excuses ON id=excuse WHERE member=$1 AND prompt=$2),'')
- FROM members WHERE name=$1`, member, current.Start).Scan(&result.FirstCamera, &result.ShareLocality, &result.Recent, &result.Pending); err != nil {
+ FROM members WHERE name=$1`, member, current.Start).Scan(
+		&result.FirstCamera, &result.ShareLocality, &result.InvitationRight, &result.IncomingRequestCount,
+		&result.Recent, &result.Pending); err != nil {
 		return err
 	}
 	rows, err := s.db.Query(ctx, "SELECT start_at,deadline FROM prompts WHERE start_at>$1 ORDER BY start_at LIMIT 30", current.Start)
@@ -73,7 +82,13 @@ func (s *server) updates(w http.ResponseWriter, r *http.Request, member string) 
 	if err != nil {
 		return err
 	}
-	rows, err = s.db.Query(ctx, `SELECT locality,captured_at,excuse,title,id::text,author,late FROM visible_posts($1,$2) WHERE prompt=$2 ORDER BY author`, member, current.Start)
+	rows, err = s.db.Query(ctx, `SELECT p.locality,p.captured_at,p.excuse,p.title,p.id::text,p.author,p.late,
+ CASE WHEN r.slot IS NOT NULL THEN json_build_object('slot',r.slot,'emoji',settings.realmojis[r.slot],
+ 'selfie',coalesce(s.id::text,'')) END
+ FROM visible_posts($1,$2) p JOIN posts mine ON mine.prompt=p.prompt AND mine.author=$1 CROSS JOIN settings
+ LEFT JOIN replies r ON r.parent=p.id AND r.responder=mine.id AND r.slot IS NOT NULL
+ LEFT JOIN selfies s ON s.member=$1 AND s.slot=r.slot
+ WHERE p.prompt=$2 ORDER BY p.author`, member, current.Start)
 	if err != nil {
 		return err
 	}

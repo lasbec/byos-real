@@ -47,7 +47,7 @@ data class Prompt(val start: Long, val deadline: Long)
 
 @Serializable
 data class Post(val id: String, val author: String, val late: Boolean, val title: String = "", val excuse: String = "",
-    val capturedAt: Long? = null, val locality: String = "")
+    val capturedAt: Long? = null, val locality: String = "", val myRealMoji: RealMoji? = null)
 
 @Serializable
 data class Updates(
@@ -58,6 +58,8 @@ data class Updates(
     val firstCamera: String = "front",
     val recentExcuses: List<String> = emptyList(),
     val pendingExcuse: String = "",
+    val incomingRequestCount: Int? = null,
+    val invitationRight: String? = null,
     val shareLocality: Boolean = false,
 )
 

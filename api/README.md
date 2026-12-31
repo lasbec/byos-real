@@ -40,6 +40,9 @@ can exceed either cap, set either limit to zero for unlimited and grant any one 
 `invitations` after creating or revoking. Share only the HTTPS link. The grant applies only to new accounts.
 Losing rights revokes links the creator can no longer issue. Existing accounts keep their grants.
 
+The optional `incomingRequestCount` and `invitationRight` in `updates` summarize incoming friend requests and
+invitation permissions. When absent, derive them from `friends` and `invitations`.
+
 A client holding the current `updates` snapshot in memory may send its ETag in `If-None-Match` on the next
 refresh in that session. The server checks authorization and visibility on every request. A 304 confirms the
 entire snapshot still applies, including the schedule. A 200 replaces both snapshot and validator. Never persist
@@ -71,6 +74,10 @@ Changing the slot preserves the reply ID. Refresh replies to see the current emo
 older reactions. Show a large emoji without a selfie. Otherwise download the current selfie by reply ID with the
 same access checks as a photo reaction. The selfie version itself grants no access. Deleting the reply keeps the
 saved selfie. Removing the selfie switches all reactions using that slot back to its emoji.
+
+With `todayReactions`, each post in `updates` includes `myRealMoji` only if the viewer has a RealMoji on it.
+Return the viewer's selected slot with its current emoji and optional selfie version. Fetch that image from
+`realmojis/{slot}`. Setting or deleting the reaction changes the snapshot, including its ETag when present.
 
 Each entry in `memories` includes the server's prompt date. Download `memories/YYYY`, `memories/YYYY-MM` or
 `memories/{post-id}` for a ZIP of your retained posts, including those outside the current page. Each post has
