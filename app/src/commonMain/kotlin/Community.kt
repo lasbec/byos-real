@@ -237,10 +237,15 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         inviteAccess = client.invitations()
     }
 
-    fun search() = launch {
-        val requested = friendName
-        val results = client.search(requested)
-        if (requested == friendName) matches = results
+    val canSearch get() = !busy && friendName.trim().characters() >= 2
+
+    fun search() {
+        if (!canSearch) return
+        val requested = friendName.trim()
+        launch {
+            val results = client.search(requested)
+            if (requested == friendName.trim()) matches = results
+        }
     }
 
     fun friend(name: String, approve: Boolean) = launch {

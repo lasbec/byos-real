@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
@@ -21,6 +23,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -286,10 +289,12 @@ internal fun Photo(
 private fun AddFriend(model: Community) {
     val name = model.friendName
     OutlinedTextField(name, { model.friendName = it }, Modifier.fillMaxWidth(),
-        label = { Text("Username or display name") }, singleLine = true,
+        label = { Text("Username or name") }, singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { model.search() }),
         supportingText = { Text("Enter at least two characters.") },
         trailingIcon = {
-            IconButton(model::search, enabled = name.trim().length >= 2 && !model.busy) {
+            IconButton(model::search, enabled = model.canSearch) {
                 Icon(Icons.Rounded.Search, "Search members")
             }
         })
@@ -438,7 +443,7 @@ internal fun LocalityChoice(profile: Profile, update: (Profile) -> Unit) {
 @Composable
 internal fun OptionalProfileFields(profile: Profile, update: (Profile) -> Unit) {
     OutlinedTextField(profile.displayName, { if (it.length <= 60) update(profile.copy(displayName = it)) },
-        Modifier.fillMaxWidth(), label = { Text("Display name (optional)") }, singleLine = true)
+        Modifier.fillMaxWidth(), label = { Text("Name (optional)") }, singleLine = true)
     OutlinedTextField(profile.bio, { if (it.length <= 300) update(profile.copy(bio = it)) },
         Modifier.fillMaxWidth(), label = { Text("About me (optional)") }, minLines = 2)
     Text("Take the first photo with")

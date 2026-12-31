@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -15,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -26,7 +30,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -191,11 +194,12 @@ internal fun Landscape(modifier: Modifier) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SignIn(model: Community, initialAddress: String, onAddressHandled: () -> Unit) {
     var address by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    val passwordField = remember { TextFieldState() }
     var invitation by remember { mutableStateOf("") }
     var creating by remember { mutableStateOf(false) }
     var policy by remember { mutableStateOf<String?>(null) }
@@ -210,7 +214,7 @@ private fun SignIn(model: Community, initialAddress: String, onAddressHandled: (
         creating = link != null
         policy = null
         name = ""
-        password = ""
+        passwordField.clearText()
         info = ""
         model.message = null
     }
@@ -290,6 +294,9 @@ private fun SignIn(model: Community, initialAddress: String, onAddressHandled: (
             Text("Ask your server administrator to create your account.")
         } else {
             val validName = usernamePattern.matches(name)
+            val password = passwordField.text.toString()
+            val confirmation = remember(address, creating) { TextFieldState() }
+            val mismatch = policy != null && password != confirmation.text.toString()
             val passwordBytes = password.encodeToByteArray().size
             val validPassword = if (policy == null) password.isNotEmpty() else passwordBytes in 12..72
             OutlinedTextField(name, { name = it.trim() }, Modifier.fillMaxWidth(),
@@ -298,10 +305,28 @@ private fun SignIn(model: Community, initialAddress: String, onAddressHandled: (
             if (name.isNotEmpty() && !validName) {
                 Text("Use up to 40 letters (A–Z), digits, underscores or hyphens.", color = MaterialTheme.colorScheme.error)
             }
-            OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(),
-                label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                singleLine = true, enabled = !model.busy)
+            OutlinedSecureTextField(
+                passwordField, Modifier.fillMaxWidth(), enabled = !model.busy,
+                label = { Text("Password") }, textObfuscationMode = TextObfuscationMode.RevealLastTyped,
+            )
+            if (policy != null) {
+                var focused by remember(confirmation) { mutableStateOf(false) }
+                var checked by remember(confirmation) { mutableStateOf(false) }
+                OutlinedSecureTextField(
+                    confirmation,
+                    Modifier.fillMaxWidth().onFocusChanged {
+                        if (focused && !it.isFocused) checked = true
+                        focused = it.isFocused
+                    },
+                    enabled = !model.busy,
+                    label = { Text("Confirm password") },
+                    textObfuscationMode = TextObfuscationMode.RevealLastTyped,
+                    isError = checked && mismatch,
+                )
+                if (checked && mismatch) {
+                    Text("Passwords do not match.", color = MaterialTheme.colorScheme.error)
+                }
+            }
             if (policy == "invite") {
                 OutlinedTextField(invitation, { invitation = it.trim() }, Modifier.fillMaxWidth(),
                     label = { Text("Invitation code") }, singleLine = true, enabled = !model.busy)
@@ -334,7 +359,7 @@ private fun SignIn(model: Community, initialAddress: String, onAddressHandled: (
                     }
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                enabled = !model.busy && address.isNotBlank() && validName && validPassword &&
+                enabled = !model.busy && address.isNotBlank() && validName && validPassword && !mismatch &&
                     (policy == null || profile.shareLocality != null) && (policy != "invite" || invitation.isNotBlank()),
             ) { Text(if (policy == null) "Sign in" else "Register", fontWeight = FontWeight.Bold) }
         }
