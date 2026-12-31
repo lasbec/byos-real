@@ -1,6 +1,6 @@
-# ByosReal
+# Hunlov
 
-ByosReal is a mobile photo-sharing app project built around spontaneous photo check-ins. Its bring-your-own-server
+Hunlov is a mobile photo-sharing app project built around spontaneous photo check-ins. Its bring-your-own-server
 model lets users choose which compatible server the app connects to. Server operators can self-host the reference
 backend, and developers can implement the public interface independently.
 
@@ -15,7 +15,7 @@ Run the [client integration test](app/README.md) to exercise the API and Compose
 The [Android project](app/README.md) shares the preview UI.
 Manage the community through the [server dashboard](server/README.md).
 
-See [Repository Guidelines](AGENTS.md) for contribution guidance.
+See the [Hunlov design guide](design/DESIGN.md) and [Repository Guidelines](AGENTS.md) for guidance.
 
 ## Verification
 

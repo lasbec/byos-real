@@ -1,30 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"
-     role="img" aria-labelledby="title">
-  <title id="title">Byos-Real</title>
-  <style>
-    @media (prefers-color-scheme: dark) {
-      .brand { fill: #91C6A4 }
-      .photo { stroke: #F2D58A }
-      .ink { fill: #F4F5F0 }
-    }
-  </style>
-  <g id="symbol" transform="translate(0 0)">
-    <path fill="#356B4B" class="brand" d="M5 45
-      C4 37 13 34 18 40
-      L31 56
-      C39 65 51 64 60 56
-      L79 34
-      C85 27 95 36 88 42
-      Q86 44 82 46
-      L62 58
-      C58 60.4 60.5 64.1 64 62
-      L84 50
-      C92 45 99 53 94 61
-      C85 76 67 95 47 95
-      C24 95 9 77 5 45Z"/>
-    <g transform="rotate(-13 47 27)">
-      <rect class="photo" x="28" y="8" width="38" height="38" rx="10"
-            fill="#F2D58A" stroke="#356B4B" stroke-width="3"/>
-    </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Hunlov">
+  <g stroke="#391f14" stroke-width="2.8" stroke-linejoin="round">
+    <path fill="#c73a24" d="M22 94C2 86 -3 69 14 65C-2 51 7 32 29 41C15 16 37 2 52 22C54 -8 97 -1 80 49Z"/>
+    <path fill="#f28e42" d="M98 108C73 134 34 125 22 94C10 64 37 30 66 40C78 44 85 51 89 61Z"/>
+    <path fill="#ffb63e" d="M69 90Q82 90 96 81C104 90 128 113 115 111C95 108 78 114 69 90Z"/>
+    <path fill="#391f14" d="M69 90L92 82L103 98Q82 90 69 90Z"/>
+    <path fill="#ffb63e" d="M69 90C81 84 87 70 82 57C93 51 116 62 124 76C103 73 87 90 69 90Z"/>
+    <circle cx="59" cy="64" r="19" fill="#ffedd7" stroke-width="1.5"/>
   </g>
+  <circle cx="59" cy="64" r="15" fill="#2a1b13"/>
+  <circle cx="59" cy="64" r="10.8" fill="#100c0b" stroke="#925431" stroke-width="1.3"/>
+  <ellipse cx="54" cy="59" rx="4" ry="6.8" transform="rotate(45 54 59)" fill="#ffedd7"/>
+  <circle cx="65" cy="69" r="1.9" fill="#ffedd7"/>
 </svg>

@@ -1,4 +1,4 @@
-# ByosReal API
+# Hunlov API
 
 [OpenAPI](openapi.yaml) defines the first authenticated photo flows. Use the configured HTTPS origin at
 `/api/v1/`. Never forward credentials across redirects. All responses are private and must not be cached.

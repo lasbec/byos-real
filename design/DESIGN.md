@@ -1,92 +1,65 @@
-# Byos-Real
+# Hunlov
 
-![Byos-Real — Share in Control](logo-extended.svg)
+![Hunlov](logo-standard.svg)
 
-## What we stand for
+Hunlov is a daily photo check-in for friends and family. Each group chooses its server and who runs it.
+Write **Hunlov** with a capital H. Keep the name together and use it without a tagline.
 
-Byos-Real gives friends and families a place to share one ordinary moment a day.
-The people in each community choose who runs their server and where their photos live.
+## The chicken
 
-The first impression should feel like a friend saving you a seat. A small, tilted photo brings playfulness.
-The steady hand beneath it conveys care.
+The open beak calls the group together. The eye is a camera lens. Its cream rim and two reflections
+keep the expression readable when the chicken is small. The four curves of the comb lean into the call.
 
-| Value         | How it shows up                                                                     |
-| ------------- | ----------------------------------------------------------------------------------- |
-| Belonging     | Give familiar faces, names and everyday scenes the most space.                      |
-| Friendship    | Invite a personal response.                                                          |
-| Autonomy      | Show the selected server and the audience before someone shares a photo.            |
-| Data security | Explain who can access stored photos and when the server deletes them.              |
-| Simplicity    | Give each screen one obvious next action and keep secondary choices within reach.   |
+![Camera chicken](logo-icon.svg)
 
-## Name and voice
+| Artwork | Where to use it | Minimum width |
+| --- | --- | --- |
+| [Icon](logo-icon.svg) | App launcher, compact toolbar, favicon | 24 px, 16 px for favicons |
+| [Horizontal](logo-standard.svg) | Navigation, invitations, administration | 132 px |
+| [Stacked](logo-extended.svg) | Sign-in, covers and introductions | 128 px |
 
-Write **Byos-Real** with both capitals and the hyphen. **Byos** is the parent brand. **Real** is the product.
-The hand belongs exclusively to Byos-Real. Use **Share in Control** exactly as written, without a final period.
-Reserve the claim for introductions, presentations and the extended logo.
+Keep a clear margin of at least one lens radius. Keep the beak pointing right and the lettering level.
+Give the chicken a plain background. Keep the full silhouette inside the launcher mask.
+Use the icon alone when a nearby heading already names Hunlov.
+For accessible names, use “Hunlov” or “Hunlov home” for a home link. Hide decorative repeats from screen readers.
 
-Write like a dependable friend. Use short sentences, ordinary verbs and sentence case.
-Give people enough information to make a choice.
+The transparent SVGs are the masters. The letters are outlines of Noto Serif Bold Italic with adjusted spacing.
+The wordmark defaults to Cream and switches to Ink on a light surface via the embedding color scheme.
+For static exports choose the correct scheme before rendering. Keep the chicken in full color in both modes.
 
-Avoid blanket promises such as “Only you can see your photos” or “Your photos stay forever.”
+![Stacked Hunlov logo](logo-extended.svg)
 
-## Logo system
+## Color and light
 
-![Byos-Real](logo-standard.svg)
+Dark is the primary setting. Give photos a quiet, warm backdrop and use apricot for the main action.
+Keep the same hierarchy in the light alternative. Never tint user photos.
 
-The open palm curves around a Butter photo tilted 13° counterclockwise. Keep the gap between the two shapes.
-The tilt is the playful detail. Keep the lettering level and the photo square.
+| Role | Dark | Light |
+| --- | --- | --- |
+| Canvas | Espresso `#1B1412` | Cream `#FFEDD7` |
+| Raised surface | Cocoa `#2B201C` | White `#FFFFFF` |
+| Text | Cream `#FFEDD7` | Ink `#2A1B13` |
+| Supporting text | Oat `#CDB9AA` | Cocoa `#2B201C` |
+| Actions, links and focus | Apricot `#FFA45F` | Rust `#923515` |
+| Text on an action | Espresso `#1B1412` | Cream `#FFEDD7` |
 
-| Artwork | Composition | Use | Minimum width |
-| --- | --- | --- | --- |
-| [Extended](logo-extended.svg) | Hand beside stacked Byos- and Real, claim below | Introductions, covers | 200 px |
-| [Standard](logo-standard.svg) | Hand beside a single baseline | Navigation, documentation | 180 px |
-| [Icon](logo-icon.svg) | Hand and photo alone | Compact headers, favicon | 24 px, 16 px for favicons |
+Espresso on Apricot gives 9.28:1, Oat on Cocoa gives 8.38:1 and Cream on Rust gives 6.69:1.
+Aim for at least 4.5:1 for text and 3:1 for essential graphics. Pair status colors with words.
+Reserve comb red `#C73A24` and feather orange `#F28E42` for artwork. Use beak gold `#FFB63E`
+for occasional highlights on dark backgrounds.
 
-Keep at least half the photo square’s side clear on all sides of the artwork.
-On busy photography, give the logo a solid background and its full clear space.
-Keep the proportions, colors and orientation intact. Avoid shadows, extra borders and added security symbols.
+## Type and layout
 
-All three SVGs have transparent backgrounds. The lettering consists of paths.
-The default fills suit light surfaces. SVG viewers supporting `prefers-color-scheme` select the dark palette
-in a dark context. Match the color scheme to the surface behind the logo.
-For static exports or viewers without media queries, use these assignments explicitly.
+Use **Noto Serif Bold Italic** (700 italic) for the name and headings, **Noto Serif Regular** (400 upright)
+for reading and controls. Both cuts ship locally under the [SIL Open Font License](noto/OFL.txt).
+Use the [original TTFs](noto/) in the app and WOFF2 conversions on the web. Keep the license with each copy.
+Use natural tracking and leave space for the italic overhang. Avoid synthetic italics and weights.
 
-| Part          | Dark surface              | Light surface           |
-| ------------- | ------------------------- | ----------------------- |
-| Hand and Real | Sage                      | Pine                    |
-| Byos-, claim  | Cloud                     | Midnight                |
-| Photo         | Butter with Butter stroke | Butter with Pine stroke |
+Set web body text at 16–18 px with 1.5–1.65 line spacing. Keep paragraphs around 55–70 characters wide.
+Use sentence case and one prominent action per view. Give the primary photo the most space on small screens.
 
-## Color
+## Voice
 
-Dark is the primary brand setting. Use the same layout, type hierarchy and emphasis in light mode.
-
-| Color    | Hex       | Dark use                           | Light use                    |
-| -------- | --------- | ---------------------------------- | ---------------------------- |
-| Midnight | `#171B1A` | Canvas, text on Sage               | Main text                    |
-| Charcoal | `#242A28` | Raised surface                     | Supporting text              |
-| Sage     | `#91C6A4` | Primary action, links, focus       | Decorative fill              |
-| Pine     | `#356B4B` | Decorative fill                    | Primary action, links, focus |
-| Cloud    | `#F4F5F0` | Main text                          | Canvas, text on Pine         |
-| Mist     | `#A6B0AA` | Supporting text                     | Decorative dividers          |
-| Butter   | `#F2D58A` | Photo in the mark, rare highlights | Accents with Midnight text   |
-
-Pair Midnight on Sage (8.95:1) or Cloud on Pine (5.71:1).
-Mist on Charcoal gives 6.55:1. Mist on Cloud gives only 2.04:1, so use Charcoal for light-mode captions.
-Target 4.5:1 for text and 3:1 for essential graphics.
-
-## Typography
-
-Use [Erode Semibold](https://www.fontshare.com/fonts/erode) for Real and headings.
-Use [Recia Regular](https://www.fontshare.com/fonts/recia) for Byos-, the claim and everyday reading.
-Let scale and space carry emphasis. Keep natural letter spacing and avoid synthetic weights.
-
-Obtain both families directly from Fontshare. Keep the original files locally in `design/fonts/` as
-`Erode-Semibold.ttf`, `Recia-Regular.ttf` and the accompanying `FFL.txt`.
-The folder is excluded from Git under the [ITF Free Font License](https://www.fontshare.com/licenses/itf-ffl).
-
-## Photography
-
-For brand photography, choose a real moment with a trace of the person behind the camera.
-A half-finished breakfast beside a sleepy portrait fits the daily ritual. Keep natural light and skin tones.
-Keep the tilt of the logo square exclusive to the mark.
+Use familiar words. “Who runs this server?” is a useful question to answer before someone joins.
+Show the server address and audience before sharing. Tell people what the operator can access and
+when photos expire. Never promise that a picture is private or permanent without explaining the limits.
