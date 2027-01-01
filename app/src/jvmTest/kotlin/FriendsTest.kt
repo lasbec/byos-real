@@ -53,7 +53,9 @@ class FriendsTest {
                     """{"current":{"start":1,"deadline":2},"upcoming":[],"unlocked":false,
                         "posts":[],"incomingRequestCount":0,"invitationRight":"none"}""",
                 )
-                "friends" -> respond("[]")
+                "friends" -> respond((1..40).joinToString(",", "[", "]") {
+                    """{"username":"friend$it","state":"friends"}"""
+                })
                 "invitations" -> respond("""{"right":"none","enabled":true,"maxDays":7,"maxUses":1,"links":[]}""")
                 "people" -> {
                     queries += request.url.parameters["q"]
@@ -67,7 +69,10 @@ class FriendsTest {
             ui.onNodeWithText("Friends").performClick()
             val field = ui.onNode(hasText("Username or name") and hasImeAction(ImeAction.Search))
             val button = ui.onNodeWithContentDescription("Search members")
-            waitFor(hasText("Username or name"))
+            waitFor(hasText("friend1"))
+            val searchTop = field.assertIsDisplayed().fetchSemanticsNode().positionInRoot.y
+            ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("friend40"))
+            assertEquals(searchTop, field.assertIsDisplayed().fetchSemanticsNode().positionInRoot.y)
             for (query in listOf(" ", " a ", " 😃 ")) {
                 field.performTextReplacement(query)
                 button.assertIsNotEnabled()
@@ -77,6 +82,7 @@ class FriendsTest {
             waitFor(hasContentDescription("Search members") and isEnabled())
             field.performImeAction()
             waitFor(hasText("@bob"))
+            ui.onNodeWithText("@bob").assertIsDisplayed()
             field.performTextReplacement("bo")
             button.performClick()
             waitFor(hasText("@bob"))
@@ -117,8 +123,8 @@ class FriendsTest {
             waitFor(hasText("Accept") and isEnabled())
             ui.onNodeWithText("Invite someone").assertDoesNotExist()
             fun top(text: String) = ui.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
-            assertTrue(top("cara") < top("bob") && top("bob") < top("Username or name"))
-            assertTrue(top("Username or name") < top("amber"))
+            assertTrue(top("cara") < top("bob") && top("bob") < top("amber"))
+            assertTrue(top("amber") < top("Username or name"))
             ui.onAllNodesWithText("Accept")[0].performClick()
             ui.waitUntil(7_000) { ui.onAllNodesWithText("1", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
             waitFor(hasText("Decline") and isEnabled())

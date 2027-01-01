@@ -4,6 +4,7 @@
 
 ### App
 
+- Patch — Keep the Friends search field above the navigation bar while scrolling.
 - Patch — Start the smaller photo at the bottom right and keep Today reactions on the opposite side.
 - Patch — Reuse decoded Today photos in memory across scrolling, tab changes and conversations.
 - Minor — Show app and server versions before login and in Profile. Update the server to display its version.

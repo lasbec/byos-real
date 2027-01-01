@@ -96,11 +96,13 @@ internal fun Home(model: Community, today: Updates) {
     }
     Column(Modifier.fillMaxSize()) {
         val feed = model.tab == Tab.Today && post == null && draft == null
+        val friends = model.tab == Tab.Friends && post == null && draft == null
+        val matches = if (friends) model.matches else null
         val edge = if (feed) 0.dp else screenEdge
         if (!feed) HomeHeader(model, title, post != null || draft != null)
         model.downloaded?.let { DownloadProgress(it, model::cancelDownload) }
-        PullToRefreshBox(isRefreshing = model.refreshing, onRefresh = model::refresh) {
-            key(title) {
+        PullToRefreshBox(isRefreshing = model.refreshing, onRefresh = model::refresh, modifier = Modifier.weight(1f)) {
+            key(title, matches != null) {
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = edge, end = edge, bottom = 32.dp),
@@ -142,11 +144,15 @@ internal fun Home(model: Community, today: Updates) {
                                 TextButton(model::loadMore, enabled = !model.busy) { Text("Earlier memories") }
                             }
                         }
-                        model.tab == Tab.Friends -> {
+                        friends -> {
+                            if (matches != null) {
+                                if (matches.isEmpty()) item { Text("No active members found.") }
+                                items(matches, key = { "match:${it.username}" }) { FriendMatch(model, it) }
+                                item { HorizontalDivider() }
+                            }
                             val groups = model.friends.groupBy { it.state }
                             items(groups["incoming"].orEmpty(), key = { it.username }) { FriendRow(model, it) }
                             items(groups["outgoing"].orEmpty(), key = { it.username }) { FriendRow(model, it) }
-                            item { AddFriend(model) }
                             items(groups["friends"].orEmpty(), key = { it.username }) { FriendRow(model, it) }
                         }
                         model.tab == Tab.Invite -> {
@@ -172,6 +178,7 @@ internal fun Home(model: Community, today: Updates) {
                 }
             }
         }
+        if (friends) FriendSearch(model)
     }
 }
 
@@ -318,9 +325,10 @@ internal fun Photo(
 }
 
 @Composable
-private fun AddFriend(model: Community) {
+private fun FriendSearch(model: Community) {
     val name = model.friendName
-    OutlinedTextField(name, { model.friendName = it }, Modifier.fillMaxWidth(),
+    OutlinedTextField(name, { model.friendName = it },
+        Modifier.fillMaxWidth().padding(horizontal = screenEdge, vertical = controlGap),
         label = { Text("Username or name") }, singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { model.search() }),
@@ -330,22 +338,21 @@ private fun AddFriend(model: Community) {
                 Icon(Icons.Rounded.Search, "Search members")
             }
         })
-    model.matches?.let { results ->
-        if (results.isEmpty()) Text("No active members found.")
-        for (person in results) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    if (person.displayName.isNotBlank()) Text(person.displayName)
-                    Text("@${person.username}")
-                }
-                val state = model.friends.find { it.username == person.username }?.state
-                when (state) {
-                    "friends" -> Text("Friends")
-                    "outgoing" -> Text("Request sent")
-                    else -> TextButton({ model.friend(person.username, true) }, enabled = !model.busy) {
-                        Text(if (state == "incoming") "Accept" else "Send request")
-                    }
-                }
+}
+
+@Composable
+private fun FriendMatch(model: Community, person: Person) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            if (person.displayName.isNotBlank()) Text(person.displayName)
+            Text("@${person.username}")
+        }
+        val state = model.friends.find { it.username == person.username }?.state
+        when (state) {
+            "friends" -> Text("Friends")
+            "outgoing" -> Text("Request sent")
+            else -> TextButton({ model.friend(person.username, true) }, enabled = !model.busy) {
+                Text(if (state == "incoming") "Accept" else "Send request")
             }
         }
     }
