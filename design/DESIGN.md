@@ -23,7 +23,8 @@ Give the chicken a plain background. Keep the full silhouette inside the launche
 Use the icon alone when a nearby heading already names Hunlov.
 For accessible names, use “Hunlov” or “Hunlov home” for a home link. Hide decorative repeats from screen readers.
 
-The transparent SVGs are the masters. The letters are outlines of Noto Serif Bold Italic with adjusted spacing.
+The transparent SVGs are the masters. “Hun” uses Recia Regular and “lov” uses Erode Semibold as outlines.
+Align the baselines and match the lowercase heights. Keep the two parts together in a single color.
 The wordmark defaults to Cream and switches to Ink on a light surface via the embedding color scheme.
 For static exports choose the correct scheme before rendering. Keep the chicken in full color in both modes.
 
