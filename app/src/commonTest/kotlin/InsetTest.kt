@@ -11,6 +11,7 @@ class InsetTest {
         val inset = Inset()
         inset.resizeFrame(IntSize(300, 400))
         inset.resizePhoto(IntSize(100, 100))
+        assertEquals(Offset(200f, 300f), inset.position)
         for (x in listOf(0f, 200f)) {
             for (y in listOf(0f, 300f)) {
                 inset.move(Offset(x, y) - inset.position + Offset(16f, -16f))

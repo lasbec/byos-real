@@ -16,6 +16,7 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -110,7 +111,7 @@ internal fun Home(model: Community, today: Updates) {
                             PostingWindow(today.current)
                             ExcusePicker(model, today)
                             TitleField(model.title) { model.title = it }
-                            PhotoPair(model, null, draft)
+                            PhotoPair(model, null, draft, remember(draft) { Inset() })
                             Text("Share both photos as ${model.username} on ${model.server}",
                                 Modifier.padding(vertical = 14.dp))
                             Button(model::publish, Modifier.fillMaxWidth(), enabled = !model.busy) { Text("Post now") }
@@ -229,9 +230,11 @@ private fun PostItem(model: Community, post: Post, feed: Boolean) {
         PostDetails(model, post)
     }
     Box {
-        PhotoPair(model, post.id, null, feed)
+        val inset = remember(post.id) { Inset() }
+        PhotoPair(model, post.id, null, inset, feed)
         if (feed && post.author != model.username && model.supports("todayReactions")) {
-            TodayReaction(model, post, Modifier.align(Alignment.BottomEnd).padding(12.dp))
+            val corner = if (inset.right) AbsoluteAlignment.BottomLeft else AbsoluteAlignment.BottomRight
+            TodayReaction(model, post, Modifier.align(corner).padding(12.dp))
         }
     }
     if (feed) {
@@ -255,9 +258,8 @@ private fun PostItem(model: Community, post: Post, feed: Boolean) {
 }
 
 @Composable
-private fun PhotoPair(model: Community, id: String?, capture: Capture?, feed: Boolean = false) {
+private fun PhotoPair(model: Community, id: String?, capture: Capture?, inset: Inset, feed: Boolean = false) {
     var frontLarge by remember(id, capture) { mutableStateOf(false) }
-    val inset = remember(id, capture) { Inset() }
     val swap = if (frontLarge) "Enlarge rear photo" else "Enlarge front photo"
     val frame = if (feed) Modifier.padding(horizontal = 4.dp).aspectRatio(.8f) else Modifier.aspectRatio(.89f)
     Box(Modifier.fillMaxWidth().then(frame).onSizeChanged(inset::resizeFrame).clip(corners)

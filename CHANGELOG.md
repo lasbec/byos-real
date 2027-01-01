@@ -4,6 +4,7 @@
 
 ### App
 
+- Patch — Start the smaller photo at the bottom right and keep Today reactions on the opposite side.
 - Patch — Reuse decoded Today photos in memory across scrolling, tab changes and conversations.
 - Minor — Show app and server versions before login and in Profile. Update the server to display its version.
 - Minor — Check for Android updates on demand, including previously dismissed releases.

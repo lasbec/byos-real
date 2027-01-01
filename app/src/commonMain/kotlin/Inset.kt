@@ -14,8 +14,9 @@ import kotlin.math.roundToInt
 internal class Inset {
     private var frame by mutableStateOf(IntSize.Zero)
     private var photo by mutableStateOf(IntSize.Zero)
-    private var right by mutableStateOf(false)
-    private var bottom by mutableStateOf(false)
+    var right by mutableStateOf(true)
+        private set
+    private var bottom by mutableStateOf(true)
     private var dragging by mutableStateOf<Offset?>(null)
     private val width get() = (frame.width - photo.width).coerceAtLeast(0).toFloat()
     private val height get() = (frame.height - photo.height).coerceAtLeast(0).toFloat()

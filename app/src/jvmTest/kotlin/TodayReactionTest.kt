@@ -12,6 +12,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 import org.junit.Rule
 import org.junit.Test
@@ -71,7 +72,15 @@ class TodayReactionTest {
                     LaunchedEffect(model) { model.signIn("https://home.test", "alice", "password") }
                     Box(Modifier.size(320.dp, 720.dp)) { model.today?.let { Home(model, it) } }
                 }
-                waitFor(trigger).performClick()
+                val reaction = waitFor(trigger).fetchSemanticsNode().boundsInRoot
+                waitFor(hasContentDescription("Front photo") and hasContentDescription("Rear photo"))
+                val inset = ui.onNodeWithContentDescription("Front photo", useUnmergedTree = true)
+                    .fetchSemanticsNode().boundsInRoot
+                val main = ui.onNodeWithContentDescription("Rear photo", useUnmergedTree = true)
+                    .fetchSemanticsNode().boundsInRoot
+                assertTrue(inset.left > main.center.x && inset.top > main.center.y)
+                assertTrue(reaction.right < inset.left)
+                ui.onNode(trigger).performClick()
                 waitFor(first).performClick()
                 waitFor(trigger).assertTextEquals("🙃").performClick()
                 waitFor(first).assertIsSelected()
