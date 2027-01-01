@@ -128,8 +128,9 @@ manually. Test the service with `python3 -B -m unittest test_updater`.
 
 ## Browser administration
 
-The binary embeds the Hunlov logos and Noto Serif webfonts with their license in `admin/`.
-No external font service or download step is required.
+Run `../design/fonts.sh` before building the binary or Docker image to embed Erode and Recia from
+`admin/fonts/`. See the [design guide](../design/DESIGN.md). The release workflow runs this step automatically.
+Local builds without the files use a system serif. Browsers make no requests to external font services.
 
 Generate an independent random key with `openssl rand -hex 32`. Put it in `ADMIN_TOKEN` in the private
 `.env` file for Compose or export it for a local process. Open `/admin` over HTTPS. The proxy must preserve the

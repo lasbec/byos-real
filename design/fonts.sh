@@ -17,5 +17,7 @@ done
 6a7630dd0c35397d6caa105299ec1560289681fd4eb6df9233f51446060285f5  Recia-Regular.ttf
 HASHES
 )
-mkdir -p fonts
-cp "$work"/*.ttf "$work/FFL.txt" fonts/
+for destination in fonts ../server/admin/fonts; do
+    mkdir -p "$destination"
+    cp "$work"/*.ttf "$work/FFL.txt" "$destination/"
+done

@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 )
@@ -23,10 +24,11 @@ func TestPublicInvitationPage(t *testing.T) {
 			t.Errorf("missing %q", want)
 		}
 	}
-	for _, asset := range []string{
-		"logo-icon.svg", "logo-standard.svg", "style.css",
-		"noto/NotoSerif-Regular.woff2", "noto/NotoSerif-BoldItalic.woff2", "noto/OFL.txt",
-	} {
+	files := []string{"logo-icon.svg", "logo-standard.svg", "style.css"}
+	if _, err := os.Stat("admin/fonts/FFL.txt"); err == nil {
+		files = append(files, "fonts/Recia-Regular.ttf", "fonts/Erode-Semibold.ttf", "fonts/FFL.txt")
+	}
+	for _, asset := range files {
 		res := httptest.NewRecorder()
 		handler.ServeHTTP(res, httptest.NewRequest("GET", "https://home.test/admin/"+asset, nil))
 		if res.Code != 200 || res.Body.Len() == 0 {
