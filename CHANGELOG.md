@@ -4,6 +4,7 @@
 
 ### App
 
+- Minor — Show app and server versions before login and in Profile. Update the server to display its version.
 - Patch — Rename the app to Hunlov and refresh the icon, typography and dark theme.
 
 - Minor — Offer Android releases in the app, check server compatibility and open the system installer.

@@ -18,6 +18,9 @@ import kotlinx.serialization.json.Json
 internal class AndroidUpdates(private val activity: MainActivity) : AppUpdates {
     private val preferences = activity.getSharedPreferences("updates", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
+    private val current = activity.packageManager.getPackageInfo(activity.packageName, 0)
+    private val build = PackageInfoCompat.getLongVersionCode(current)
+    override val installedVersion = "${current.versionName} ($build)"
 
     private suspend fun <T> fetch(url: String, read: suspend (HttpsURLConnection) -> T): T =
         withContext(Dispatchers.IO) {
@@ -61,10 +64,8 @@ internal class AndroidUpdates(private val activity: MainActivity) : AppUpdates {
             }
         }
         val release = json.decodeFromString<AppRelease>(preferences.getString("latest", null) ?: return null)
-        val current = activity.packageManager.getPackageInfo(activity.packageName, 0)
         return release.takeIf {
-            it.versionCode > PackageInfoCompat.getLongVersionCode(current) &&
-                it.versionCode != preferences.getInt("dismissed", 0)
+            it.versionCode > build && it.versionCode != preferences.getInt("dismissed", 0)
         }
     }
 

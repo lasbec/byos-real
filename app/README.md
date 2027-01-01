@@ -23,6 +23,10 @@ including after publishing or deleting. Supply JPEG bytes from both cameras and 
 In Memories, use the download icon beside a prompt date. Save either JPEG or a ZIP of that post, month or year.
 Dates follow the server's prompt calendar. Choose a destination and keep the app open during the transfer.
 
+Find the installed app version and build number at the bottom of Sign in, Create account or Profile.
+The JVM preview shows `dev`. Entering an HTTPS origin checks the server version before sign-in.
+Older servers show `Server version unknown`. A failed check keeps the last known version for that origin.
+
 ## Android
 
 Open `android/` as a Gradle project. The Android build includes the same Kotlin sources from

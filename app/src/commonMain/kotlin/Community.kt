@@ -37,6 +37,7 @@ enum class Tab { Today, Friends, Invite, Memories, Profile }
 
 class Community(val client: ByosClient, val device: Device, private val scope: CoroutineScope) {
     internal var selectedAddress by mutableStateOf("")
+    internal val currentAddress get() = saved?.address ?: server.ifEmpty { selectedAddress }
     var saved by mutableStateOf(client.savedSession())
         private set
     var server by mutableStateOf("")
@@ -114,6 +115,15 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
     }
 
     fun supports(feature: String) = client.supports(feature)
+
+    internal suspend fun checkServerVersion() {
+        val address = runCatching { origin(currentAddress) }.getOrNull() ?: return
+        try {
+            client.serverVersions(address)
+        } catch (_: DiscoveryFailure) {
+            return
+        }
+    }
 
     fun failed(error: Exception) {
         message = when (error) {
@@ -442,6 +452,7 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
     }
 
     private fun reset() {
+        if (today != null || saved != null) selectedAddress = ""
         saved = null
         server = ""
         username = ""

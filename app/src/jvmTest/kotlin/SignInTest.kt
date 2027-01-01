@@ -1,5 +1,6 @@
 package byosreal
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import io.ktor.client.engine.mock.MockEngine
@@ -28,6 +29,46 @@ class SignInTest {
 
     private fun waitFor(label: String) {
         ui.waitUntil(7_000) { ui.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun showsOnlyTheSelectedServersReleaseAndKeepsItDuringAnOutage() {
+        val foreground = mutableStateOf(true)
+        var online = true
+        val engine = MockEngine { request ->
+            assertEquals("/api", request.url.encodedPath)
+            assertEquals(null, request.headers["Authorization"])
+            when {
+                request.url.host == "legacy.test" -> respond("""{"apiVersions":[1]}""")
+                online -> respond("""{"apiVersions":[1],"serverVersion":"3.2.1"}""")
+                else -> respond("", HttpStatusCode.ServiceUnavailable)
+            }
+        }
+        try {
+            ByosClient(engine).use { client ->
+                ui.setContent { ByosApp(client, device, foreground = foreground.value) }
+                ui.onNodeWithText("App version dev").assertExists()
+                ui.onNodeWithText("Server version", substring = true).assertDoesNotExist()
+                ui.onNodeWithText("Check for updates").assertDoesNotExist()
+                val address = field("Server URL or invitation link")
+                address.performTextReplacement("https://home.test")
+                waitFor("Server version 3.2.1")
+                foreground.value = false
+                ui.waitForIdle()
+                online = false
+                foreground.value = true
+                ui.waitUntil(7_000) { engine.requestHistory.size == 2 }
+                ui.onNodeWithText("Server version 3.2.1").assertExists()
+                address.performTextReplacement("https://legacy.test")
+                ui.onNodeWithText("Server version 3.2.1").assertDoesNotExist()
+                ui.waitUntil(7_000) { engine.requestHistory.size == 3 }
+                ui.onNodeWithText("Server version unknown").assertExists()
+                address.performTextClearance()
+                ui.onNodeWithText("Server version", substring = true).assertDoesNotExist()
+            }
+        } finally {
+            engine.close()
+        }
     }
 
     @Test

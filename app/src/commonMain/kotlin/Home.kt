@@ -164,6 +164,8 @@ internal fun Home(model: Community, today: Updates) {
                             Text(date(today.current.start))
                             Text("To use another server, sign out first.", Modifier.padding(vertical = 12.dp))
                             OutlinedButton(model::signOut, enabled = !model.busy) { Text("Sign out") }
+                            LaunchedEffect(model.server) { model.checkServerVersion() }
+                            VersionFooter(model)
                         }
                     }
                 }

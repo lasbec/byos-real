@@ -31,6 +31,7 @@ class AppUpdateTest {
         var dismissed = false
         val phone = object : Device, AppUpdates {
             override val appUpdates get() = this
+            override val installedVersion = "1.2.2 (14)"
             override suspend fun capture(first: Camera) = null
             override suspend fun reaction() = null
             override suspend fun decode(jpeg: ByteArray, maxDimension: Int) = error("No images")
@@ -53,6 +54,7 @@ class AppUpdateTest {
         try {
             ByosClient(engine).use { client ->
                 ui.setContent { ByosApp(client, phone, "https://home.test") }
+                ui.onNodeWithText("App version 1.2.2 (14)").assertExists()
                 tap("Update")
                 tap("Cancel")
                 ui.runOnIdle { assertEquals(0, attempts) }

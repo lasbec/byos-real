@@ -30,6 +30,8 @@ import io.ktor.http.encodeURLParameter
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -67,7 +69,11 @@ data class Updates(
 data class ServerInfo(val registration: String)
 
 @Serializable
-internal data class Discovery(val apiVersions: Set<Int>, val capabilities: Set<String> = emptySet()) {
+internal data class Discovery(
+    val apiVersions: Set<Int>,
+    val capabilities: Set<String> = emptySet(),
+    val serverVersion: String? = null,
+) {
     init {
         require(apiVersions.isNotEmpty() && apiVersions.all { it > 0 })
     }
@@ -75,6 +81,8 @@ internal data class Discovery(val apiVersions: Set<Int>, val capabilities: Set<S
     fun negotiate(supported: Set<Int> = setOf(1)): Int =
         apiVersions.intersect(supported).maxOrNull() ?: throw IncompatibleApi(apiVersions.min() > supported.max())
 }
+
+internal data class ServerRelease(val address: String, val version: String?)
 
 class IncompatibleApi(val updateApp: Boolean) : Exception()
 class DiscoveryFailure(cause: Throwable) : Exception(cause)
@@ -154,6 +162,8 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
     }
     private val json = Json { ignoreUnknownKeys = true }
     private val lock = Mutex()
+    private val lastRelease = MutableStateFlow<ServerRelease?>(null)
+    internal val serverRelease = lastRelease.asStateFlow()
     private var capabilities = emptySet<String>()
     private var base: String? = null
     private var session: Session? = null
@@ -204,6 +214,8 @@ class ByosClient(engine: HttpClientEngine, private val storage: SessionStorage? 
             200 -> json.decodeFromString<Discovery>(response.bodyAsText()) to null
             404 -> Discovery(setOf(1)) to publicInfo("$address/api/v1")
             else -> error("Discovery returned HTTP ${response.status.value}")
+        }.also { (discovery, _) ->
+            lastRelease.value = ServerRelease(address, discovery.serverVersion?.trim()?.ifEmpty { null })
         }
     } catch (cancelled: CancellationException) {
         throw cancelled

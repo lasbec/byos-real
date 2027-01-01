@@ -32,9 +32,25 @@ data class AppRelease(val version: String, val versionCode: Int, val apiVersions
 }
 
 interface AppUpdates {
+    val installedVersion: String
     suspend fun available(): AppRelease?
     fun dismiss(release: AppRelease)
     suspend fun install(release: AppRelease, progress: (Int) -> Unit)
+}
+
+@Composable
+internal fun VersionFooter(model: Community) {
+    val address = model.currentAddress
+    val server = remember(address) { runCatching { origin(address) }.getOrNull() }
+    val release by model.client.serverRelease.collectAsState()
+    val version = release?.takeIf { it.address == server }?.version ?: "unknown"
+    val updater = model.device.appUpdates
+    Column(Modifier.fillMaxWidth().padding(vertical = controlGap)) {
+        val style = MaterialTheme.typography.bodySmall
+        val color = MaterialTheme.colorScheme.onSurfaceVariant
+        Text("App version ${updater?.installedVersion ?: "dev"}", style = style, color = color)
+        if (address.isNotBlank()) Text("Server version $version", style = style, color = color)
+    }
 }
 
 @Composable
@@ -72,7 +88,7 @@ internal fun UpdateBanner(model: Community, updater: AppUpdates, foreground: Boo
             }
         }
     }
-    val address = model.saved?.address ?: model.server.ifEmpty { model.selectedAddress }
+    val address = model.currentAddress
     warning?.let { server ->
         AlertDialog(
             onDismissRequest = { warning = null },

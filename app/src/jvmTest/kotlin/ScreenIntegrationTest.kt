@@ -181,6 +181,7 @@ class ScreenIntegrationTest {
             val link = inviter.invitations().links.single()
             ui.setContent { ByosApp(client, phone, "$server/join#${link.code}", foreground = false) }
             waitFor("Register")
+            ui.onNodeWithText("Server version dev").performScrollTo().assertIsDisplayed()
             ui.onNodeWithText(server).assertExists()
             ui.onNodeWithText(link.code).assertExists()
             ui.onNode(hasSetTextAction() and hasText("Username")).performScrollTo().performTextInput("newmember")
@@ -243,6 +244,7 @@ class ScreenIntegrationTest {
             inviter.revokeInvitation(link.id)
             ui.onNodeWithText("Profile").performClick()
             waitFor("Save profile")
+            ui.onNodeWithText("Server version dev").performScrollTo().assertIsDisplayed()
             ui.onNodeWithText("Sign out").performScrollTo().performClick()
             waitFor("Create an account")
             ui.onNodeWithContentDescription("Previous servers").performScrollTo().performClick()

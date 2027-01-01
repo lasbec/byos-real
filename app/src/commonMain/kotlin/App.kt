@@ -149,10 +149,11 @@ private fun AppContent(
                         if (!model.busy) {
                             Button(model::resume) { Text("Reconnect") }
                             TextButton(model::signOut) { Text("Forget session") }
+                            VersionFooter(model)
                         }
                     }
                 } else if (today == null) {
-                    SignIn(model, initialAddress, onAddressHandled)
+                    SignIn(model, initialAddress, onAddressHandled, foreground)
                 } else {
                     LaunchedEffect(foreground, model.server) {
                         if (foreground) {
@@ -214,8 +215,8 @@ internal fun Landscape(modifier: Modifier) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SignIn(model: Community, initialAddress: String, onAddressHandled: () -> Unit) {
-    var address by remember { mutableStateOf("") }
+private fun SignIn(model: Community, initialAddress: String, onAddressHandled: () -> Unit, foreground: Boolean) {
+    val address = model.selectedAddress
     var name by remember { mutableStateOf("") }
     val passwordField = remember { TextFieldState() }
     var invitation by remember { mutableStateOf("") }
@@ -227,8 +228,7 @@ private fun SignIn(model: Community, initialAddress: String, onAddressHandled: (
     fun enterAddress(input: String) {
         val value = input.trim()
         val link = if ("/join#" in value) runCatching { Invitation.parse(value) }.getOrNull() else null
-        address = link?.server ?: value
-        model.selectedAddress = address
+        model.selectedAddress = link?.server ?: value
         invitation = link?.code.orEmpty()
         creating = link != null
         policy = null
@@ -243,6 +243,13 @@ private fun SignIn(model: Community, initialAddress: String, onAddressHandled: (
             snapshotFlow { model.busy }.first { !it }
             enterAddress(initialAddress)
             onAddressHandled()
+        }
+    }
+
+    LaunchedEffect(address, creating, foreground) {
+        if (foreground && !creating && address.isNotBlank()) {
+            delay(500)
+            if (!model.busy) model.checkServerVersion()
         }
     }
 
@@ -272,6 +279,7 @@ private fun SignIn(model: Community, initialAddress: String, onAddressHandled: (
                 }
                 if (failed) Button({ retry++ }) { Text("Retry") }
                 else LinearProgressIndicator(Modifier.fillMaxWidth())
+                VersionFooter(model)
                 return@Column
             }
         } else {
@@ -306,6 +314,7 @@ private fun SignIn(model: Community, initialAddress: String, onAddressHandled: (
             }
             if ("/join#" in address) {
                 Text("Check your invitation link.", color = MaterialTheme.colorScheme.error)
+                VersionFooter(model)
                 return@Column
             }
         }
@@ -389,5 +398,6 @@ private fun SignIn(model: Community, initialAddress: String, onAddressHandled: (
                 enabled = !model.busy && address.isNotBlank(),
             ) { Text("Create an account") }
         }
+        VersionFooter(model)
     }
 }
