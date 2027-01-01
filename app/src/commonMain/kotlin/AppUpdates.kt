@@ -7,8 +7,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
@@ -33,9 +38,43 @@ data class AppRelease(val version: String, val versionCode: Int, val apiVersions
 
 interface AppUpdates {
     val installedVersion: String
-    suspend fun available(): AppRelease?
+    suspend fun available(manual: Boolean): AppRelease?
     fun dismiss(release: AppRelease)
     suspend fun install(release: AppRelease, progress: (Int) -> Unit)
+}
+
+internal class UpdateState(val updater: AppUpdates, private val scope: CoroutineScope) {
+    var release by mutableStateOf<AppRelease?>(null)
+    var searching by mutableStateOf(false)
+        private set
+    var feedback by mutableStateOf<String?>(null)
+        private set
+    var checking by mutableStateOf(false)
+    var progress by mutableStateOf<Int?>(null)
+    var failed by mutableStateOf(false)
+    var warning by mutableStateOf<String?>(null)
+    val idle get() = !searching && !checking && progress == null && warning == null
+
+    fun checkNow() {
+        scope.launch { checkForUpdates(manual = true) }
+    }
+
+    suspend fun checkForUpdates(manual: Boolean) {
+        if (!idle) return
+        searching = true
+        feedback = null
+        try {
+            release = updater.available(manual)
+            failed = false
+            if (manual && release == null) feedback = "You're up to date."
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            if (manual) feedback = "Could not check for updates."
+        } finally {
+            searching = false
+        }
+    }
 }
 
 @Composable
@@ -44,33 +83,41 @@ internal fun VersionFooter(model: Community) {
     val server = remember(address) { runCatching { origin(address) }.getOrNull() }
     val release by model.client.serverRelease.collectAsState()
     val version = release?.takeIf { it.address == server }?.version ?: "unknown"
-    val updater = model.device.appUpdates
-    Column(Modifier.fillMaxWidth().padding(vertical = controlGap)) {
-        val style = MaterialTheme.typography.bodySmall
-        val color = MaterialTheme.colorScheme.onSurfaceVariant
-        Text("App version ${updater?.installedVersion ?: "dev"}", style = style, color = color)
-        if (address.isNotBlank()) Text("Server version $version", style = style, color = color)
+    val updates = model.appUpdates
+    val installed = updates?.updater?.installedVersion ?: "dev"
+    val style = MaterialTheme.typography.bodySmall
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxWidth().padding(bottom = controlGap)) {
+        if (updates != null) {
+            Text(updates.feedback.orEmpty(), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = style, color = color)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(controlGap)) {
+            Column(Modifier.weight(1f)) {
+                Text("App version $installed", style = style, color = color)
+                if (address.isNotBlank()) {
+                    Text("Server version $version", style = style, color = color,
+                        maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (updates != null) {
+                TextButton(updates::checkNow, Modifier.weight(1f, fill = false), enabled = updates.idle) {
+                    if (updates.searching) {
+                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(controlGap))
+                    }
+                    Text("Check for updates")
+                }
+            }
+        }
     }
 }
 
 @Composable
-internal fun UpdateBanner(model: Community, updater: AppUpdates, foreground: Boolean) {
-    var release by remember { mutableStateOf<AppRelease?>(null) }
-    var checking by remember { mutableStateOf(false) }
-    var progress by remember { mutableStateOf<Int?>(null) }
-    var failed by remember { mutableStateOf(false) }
-    var warning by remember { mutableStateOf<String?>(null) }
+internal fun UpdateState.UpdateBanner(model: Community, foreground: Boolean) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(foreground) {
-        if (foreground && !checking && progress == null && warning == null) {
-            try {
-                release = updater.available()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                return@LaunchedEffect
-            }
-        }
+        if (foreground) checkForUpdates(manual = false)
     }
     val update = release ?: return
     fun download() {
@@ -106,7 +153,7 @@ internal fun UpdateBanner(model: Community, updater: AppUpdates, foreground: Boo
                 progress != null -> "Downloading Hunlov ${update.version} · $progress%"
                 else -> "Hunlov ${update.version} available"
             }, Modifier.weight(1f))
-            if (!checking && progress == null) {
+            if (idle) {
                 TextButton({
                     checking = true
                     failed = false

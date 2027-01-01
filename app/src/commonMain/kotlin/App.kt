@@ -118,7 +118,7 @@ private fun AppContent(
             Modifier.padding(padding).fillMaxSize().imePadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            model.device.appUpdates?.let { UpdateBanner(model, it, foreground) }
+            model.appUpdates?.UpdateBanner(model, foreground)
             if (model.busy && !model.refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
             else Spacer(Modifier.height(4.dp))
             if (model.refreshFailed) {

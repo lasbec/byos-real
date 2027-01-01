@@ -77,7 +77,8 @@ the next 30 prompts. Sign out to remove the saved session and cancel reminders b
 ## Android downloads
 
 At launch and when returning to the foreground, the app checks the official GitHub release at most every six
-hours. A failed check can retry after one hour. Select **Update** to check the selected server, download the
+hours. A failed check can retry after one hour. **Check for updates** beside the versions always requests the
+latest release, including a dismissed one. Select **Update** to check the selected server, download the
 versioned APK and open Android's installer. A known API mismatch prompts for confirmation. A missing or
 unreachable server does not block the download. Dismissing a release hides only that version code.
 

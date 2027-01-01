@@ -36,10 +36,10 @@ internal class AndroidUpdates(private val activity: MainActivity) : AppUpdates {
             }
         }
 
-    override suspend fun available(): AppRelease? {
+    override suspend fun available(manual: Boolean): AppRelease? {
         val now = System.currentTimeMillis()
         val previous = preferences.getLong("checked", 0)
-        if (now - previous !in 0L until 6 * 60 * 60 * 1000L) {
+        if (manual || now - previous !in 0L until 6 * 60 * 60 * 1000L) {
             preferences.edit().putLong("checked", now).apply()
             try {
                 val latest = fetch(AppRelease.metadata) { connection ->
@@ -59,13 +59,14 @@ internal class AndroidUpdates(private val activity: MainActivity) : AppUpdates {
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 preferences.edit().remove("checked").apply()
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (error: Exception) {
                 preferences.edit().putLong("checked", now - 5 * 60 * 60 * 1000L).apply()
+                if (manual) throw error
             }
         }
         val release = json.decodeFromString<AppRelease>(preferences.getString("latest", null) ?: return null)
         return release.takeIf {
-            it.versionCode > build && it.versionCode != preferences.getInt("dismissed", 0)
+            it.versionCode > build && (manual || it.versionCode != preferences.getInt("dismissed", 0))
         }
     }
 

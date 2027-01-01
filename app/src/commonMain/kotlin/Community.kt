@@ -36,6 +36,7 @@ interface Device {
 enum class Tab { Today, Friends, Invite, Memories, Profile }
 
 class Community(val client: ByosClient, val device: Device, private val scope: CoroutineScope) {
+    internal val appUpdates = device.appUpdates?.let { UpdateState(it, scope) }
     internal var selectedAddress by mutableStateOf("")
     internal val currentAddress get() = saved?.address ?: server.ifEmpty { selectedAddress }
     var saved by mutableStateOf(client.savedSession())
