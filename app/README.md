@@ -2,7 +2,8 @@
 
 The Kotlin Multiplatform client runs its shared Compose UI and tests on the JVM. iOS is pending.
 Use JDK 17 and Gradle 8.14.3 in this directory.
-Both builds bundle Noto Serif from `design/noto/` and the [Hunlov artwork](../design/DESIGN.md).
+Run `../design/fonts.sh` before building to bundle Erode and Recia. See the [design guide](../design/DESIGN.md).
+Both clients fall back to a system serif if the local files are missing.
 Export the stacked SVG at 784 × 704 in each color scheme and the icon at 192 × 192 into `app/brand/`.
 
 - Run the preview with `gradle run`. Enter a trusted HTTPS origin or invitation link. Set `BYOS_SERVER` to

@@ -5,7 +5,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.Font
 import javax.imageio.ImageIO
@@ -90,9 +89,12 @@ private class PreviewDevice(private val frame: Frame) : Device {
 }
 
 internal fun previewBrand(): Brand {
+    fun family(name: String, weight: FontWeight) =
+        if (Brand::class.java.getResource("/$name") != null) FontFamily(Font(name, weight = weight))
+        else FontFamily.Serif
     return Brand(
-        FontFamily(Font("NotoSerif-BoldItalic.ttf", weight = FontWeight.Bold, style = FontStyle.Italic)),
-        FontFamily(Font("NotoSerif-Regular.ttf")),
+        family("Erode-Semibold.ttf", FontWeight.SemiBold),
+        family("Recia-Regular.ttf", FontWeight.Normal),
     ) { name ->
         ImageIO.read(requireNotNull(Brand::class.java.getResource("/$name"))).toComposeImageBitmap()
     }

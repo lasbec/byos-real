@@ -51,10 +51,13 @@ for occasional highlights on dark backgrounds.
 
 ## Type and layout
 
-Use **Noto Serif Bold Italic** (700 italic) for the name and headings, **Noto Serif Regular** (400 upright)
-for reading and controls. Both cuts ship locally under the [SIL Open Font License](noto/OFL.txt).
-Use the [original TTFs](noto/) in the app and WOFF2 conversions on the web. Keep the license with each copy.
-Use natural tracking and leave space for the italic overhang. Avoid synthetic italics and weights.
+Use [Erode Semibold](https://www.fontshare.com/fonts/erode) (600) for headings and emphasis.
+Use [Recia Regular](https://www.fontshare.com/fonts/recia) (400) for reading and controls.
+Keep both faces upright with natural tracking. Avoid synthetic italics and weights.
+
+Run `./design/fonts.sh` from the repository root with Bash 4+, curl, unzip and sha256sum.
+It fetches the original TTFs and license from Fontshare, verifies their checksums and installs them locally.
+Keep the files out of Git. See the [ITF Free Font License](https://www.fontshare.com/licenses/itf-ffl).
 
 Set web body text at 16–18 px with 1.5–1.65 line spacing. Keep paragraphs around 55–70 characters wide.
 Use sentence case and one prominent action per view. Give the primary photo the most space on small screens.

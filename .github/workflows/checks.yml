@@ -42,6 +42,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
+      - run: ./design/fonts.sh
       - run: make test
       - run: make test-extended
       - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"'

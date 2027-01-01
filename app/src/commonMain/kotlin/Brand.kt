@@ -9,7 +9,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -51,8 +50,7 @@ internal fun brandTypography(brand: Brand?): Typography {
     val base = Typography()
     fun TextStyle.face(heading: Boolean = false) = copy(
         fontFamily = (if (heading) brand?.heading else brand?.body) ?: FontFamily.Serif,
-        fontWeight = if (heading) FontWeight.Bold else FontWeight.Normal,
-        fontStyle = if (heading) FontStyle.Italic else FontStyle.Normal,
+        fontWeight = if (heading) FontWeight.SemiBold else FontWeight.Normal,
         fontSynthesis = FontSynthesis.None,
         letterSpacing = 0.sp,
     )

@@ -16,7 +16,7 @@ android {
         versionName = providers.gradleProperty("androidVersionName").getOrElse("0.1.0")
     }
     sourceSets["main"].java.srcDir("../src/commonMain/kotlin")
-    sourceSets["main"].assets.srcDirs("../brand", "../../design/noto")
+    sourceSets["main"].assets.srcDirs("../brand", "../../design/fonts")
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
