@@ -24,6 +24,10 @@ paths:
                 type: object
                 required: [apiVersions]
                 properties:
+                  serverVersion:
+                    type: string
+                    description: Server software version for display
+                    example: "1.2.0"
                   apiVersions:
                     type: array
                     minItems: 1

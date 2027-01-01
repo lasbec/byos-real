@@ -65,7 +65,11 @@ func (s *server) routes() http.Handler {
 }
 
 func discover(w http.ResponseWriter, _ *http.Request, _ string) error {
-	return respond(w, 200, map[string]any{"apiVersions": []int{1}, "capabilities": []string{"todayReactions"}})
+	return respond(w, 200, map[string]any{
+		"serverVersion": version,
+		"apiVersions":   []int{1},
+		"capabilities":  []string{"todayReactions"},
+	})
 }
 
 func readJSON(w http.ResponseWriter, r *http.Request, limit int64, dst any) error {

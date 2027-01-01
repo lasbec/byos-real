@@ -21,6 +21,7 @@
 
 ### Server
 
+- Minor — Expose the running server version publicly as the optional serverVersion field in GET /api.
 - Patch — Use Hunlov branding and bundled fonts for administration and invitations.
 - Minor — Run versioned database migrations and support backed-up updates through Compose or the admin page.
 - Minor — Keep an invitation in its browser tab during Android installation.

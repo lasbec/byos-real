@@ -11,6 +11,8 @@ highest common version under `/api/vN`. Ignore unknown capabilities and hide una
 baseline includes the existing versioned operations. Only on 404, accept a valid `GET /api/v1/server` registration
 policy as v1 with no extensions. Report failed checks separately from a valid list with no common version. In the
 latter case send no account requests. Update the older client or ask the operator to update the server.
+The optional `serverVersion` string identifies the running server release for display. If absent, the release
+is unknown. Always use `apiVersions` and `capabilities` to determine compatibility.
 
 For each breaking change, publish its replacement version and support both versions for at least 90 days after
 compatible app and server releases are available. Announce the retirement date and required actions in release notes.
