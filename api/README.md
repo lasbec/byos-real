@@ -66,6 +66,10 @@ mode both sides must have confirmed the friendship. A photo URL grants no rights
 same rules, with the sole exception that authors can retrieve their own retained photos from earlier prompts.
 Unavailable posts and unauthorized access both return 404. Deletion covers both photos.
 
+Clients may reuse decoded front and rear images in memory while the same post remains in the current unlocked
+`updates` snapshot. Discard them when the post disappears, the prompt changes, the feed locks or the session ends.
+Never persist this image cache or share it between accounts or servers.
+
 Comments and reactions are visible only while both the parent and the responder's own post are visible
 in the current feed. Removing either post deletes the reply. A nonblank comment has up to 1000 Unicode
 characters. Photo reactions use the same JPEG limits and metadata stripping as daily photos.

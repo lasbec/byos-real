@@ -45,8 +45,14 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         private set
     var username by mutableStateOf("")
         private set
-    var today by mutableStateOf<Updates?>(null)
-        private set
+    internal val todayPhotos = TodayPhotoCache()
+    private var snapshot by mutableStateOf<Updates?>(null)
+    var today: Updates?
+        get() = snapshot
+        private set(value) {
+            if (value !== snapshot) todayPhotos.update(value)
+            snapshot = value
+        }
     var profile by mutableStateOf<Profile?>(null)
         private set
     var inviteAccess by mutableStateOf<InviteAccess?>(null)
@@ -374,7 +380,9 @@ class Community(val client: ByosClient, val device: Device, private val scope: C
         client.deletePost(post.id)
         memories = memories.filterNot { it.post.id == post.id }
         closePost()
-        today = today?.let { if (post in it.posts) it.copy(unlocked = false, posts = emptyList()) else it }
+        today?.let { feed ->
+            if (feed.posts.any { it.id == post.id }) today = feed.copy(unlocked = false, posts = emptyList())
+        }
         refreshContent()
     }
 

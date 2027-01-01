@@ -4,6 +4,7 @@
 
 ### App
 
+- Patch — Reuse decoded Today photos in memory across scrolling, tab changes and conversations.
 - Minor — Show app and server versions before login and in Profile. Update the server to display its version.
 - Minor — Check for Android updates on demand, including previously dismissed releases.
 - Patch — Rename the app to Hunlov and refresh the icon, typography and dark theme.

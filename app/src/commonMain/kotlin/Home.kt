@@ -267,8 +267,10 @@ private fun PhotoPair(model: Community, id: String?, capture: Capture?, feed: Bo
             val layout = if (main) Modifier.fillMaxSize() else inset.modifier().padding(12.dp)
                 .fillMaxWidth(.32f).aspectRatio(.82f).clip(corners)
                 .background(MaterialTheme.colorScheme.surface).padding(3.dp).clip(corners)
-            key(camera) {
-                Photo(model, id ?: capture, if (camera == Camera.FRONT) "Front photo" else "Rear photo", layout) {
+            val cached = if (id != null && model.tab == Tab.Today) model.todayPhotos.key(id, camera) else null
+            key(camera, cached) {
+                val label = if (camera == Camera.FRONT) "Front photo" else "Rear photo"
+                Photo(model, id ?: capture, label, layout, todayPhoto = cached) {
                     if (capture == null) model.client.photo(checkNotNull(id), camera)
                     else if (camera == Camera.FRONT) capture.front else capture.rear
                 }
@@ -284,14 +286,18 @@ internal fun Photo(
     label: String,
     modifier: Modifier,
     maxDimension: Int = 1536,
+    todayPhoto: TodayPhotoCache.Key? = null,
     fetch: suspend () -> ByteArray,
 ) {
-    var image by remember(id, label) { mutableStateOf<ImageBitmap?>(null) }
+    var image by remember(id, label) { mutableStateOf(todayPhoto?.let { model.todayPhotos[it] }) }
     var failed by remember(id, label) { mutableStateOf(false) }
     var attempt by remember(id, label) { mutableIntStateOf(0) }
     LaunchedEffect(id, label, attempt) {
+        if (image != null) return@LaunchedEffect
         try {
-            image = model.device.decode(fetch(), maxDimension)
+            val decoded = model.device.decode(fetch(), maxDimension)
+            if (todayPhoto != null) model.todayPhotos[todayPhoto] = decoded
+            image = decoded
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
